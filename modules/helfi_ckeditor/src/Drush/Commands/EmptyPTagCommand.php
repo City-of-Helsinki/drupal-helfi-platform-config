@@ -35,9 +35,9 @@ final class EmptyPTagCommand extends Command {
   private const int BATCH_SIZE = 1000;
 
   /**
-   * The pattern of the p tags with only spaces and non-breaking spaces.
+   * The pattern of the p tags with spaces, non-breaking spaces and br tags.
    */
-  private const string EMPTY_P_TAG_PATTERN = "<p>(?:[[:space:]]|&nbsp;|\u{00A0})*</p>";
+  private const string EMPTY_P_TAG_PATTERN = "<p>(?:[[:space:]]|&nbsp;|\u{00A0}|<br[[:space:]]*/?>)*</p>";
 
   /**
    * Constructs a new instance.

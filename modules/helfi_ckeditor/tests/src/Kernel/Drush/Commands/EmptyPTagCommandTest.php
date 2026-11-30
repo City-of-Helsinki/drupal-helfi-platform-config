@@ -25,7 +25,7 @@ class EmptyPTagCommandTest extends KernelTestBase {
   /**
    * The content with every empty p tag variant.
    */
-  private const string DIRTY = "<p>Some text </p><p> </p><p></p><p>&nbsp;</p><p>  &nbsp; </p><p>\u{00A0}</p><p> &nbsp; \u{00A0} </p><p>Some other text.</p>";
+  private const string DIRTY = "<p>Some text </p><p> </p><p></p><p>&nbsp;</p><p>  &nbsp; </p><p>\u{00A0}</p><p> &nbsp; \u{00A0} </p><p><br></p><p><br /></p><p>&nbsp;<br/> <br>\u{00A0}</p><p>Some other text.</p>";
 
   /**
    * The content without the empty p tags.
