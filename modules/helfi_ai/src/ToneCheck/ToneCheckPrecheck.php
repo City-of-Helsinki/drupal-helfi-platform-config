@@ -27,6 +27,8 @@ class ToneCheckPrecheck {
 
   private const int BASELINE_LIFETIME = 86400;
 
+  private const string STALE_AFTER = '-1 year';
+
   private const array TEXT_FIELD_TYPES = [
     'string_long',
     'text',
@@ -143,7 +145,7 @@ class ToneCheckPrecheck {
       return;
     }
 
-    if ($lastEditorSave < strtotime('-1 year', $this->time->getRequestTime())) {
+    if ($lastEditorSave < strtotime(self::STALE_AFTER, $this->time->getRequestTime())) {
       $this->taskStorage->mark($translation, self::TASK);
       return;
     }
