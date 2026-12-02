@@ -44,4 +44,7 @@ tone_check:
     assets/js/build/aiToneCheck.js: { preprocess: false, minified: true }
   dependencies:
     - core/ckeditor5
+    - core/drupal.dialog
+    - core/drupal.message
+    - hdbt/hdbt-icons
     - helfi_ai/stream
