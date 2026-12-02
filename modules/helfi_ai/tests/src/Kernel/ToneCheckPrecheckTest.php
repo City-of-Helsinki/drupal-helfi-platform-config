@@ -146,10 +146,10 @@ class ToneCheckPrecheckTest extends EntityKernelTestBase {
     $page = $this->createPage(100);
     $this->assertFalse($this->precheck->isPending($page));
 
-    $this->editorSave($page, $this->words('word', 100) . ' ' . $this->words('new', 1));
+    $this->editorSave($page, $this->words('word', 100) . ' ' . $this->words('new', 50));
     $this->assertFalse($this->precheck->isPending($page));
 
-    $this->editorSave($page, $this->words('word', 100) . ' ' . $this->words('new', 2));
+    $this->editorSave($page, $this->words('word', 100) . ' ' . $this->words('new', 70));
     $this->assertTrue($this->precheck->isPending($page));
 
     $this->precheck->complete($page);
@@ -174,7 +174,7 @@ class ToneCheckPrecheckTest extends EntityKernelTestBase {
     $this->config('helfi_ai.settings')->set('enable_tone_check', TRUE)->save();
     $this->assertFalse($this->precheck->isPending($disabled));
 
-    $this->assertSame(0.0, $this->precheck->getChangeRatio('', ''));
+    $this->assertSame(7, $this->precheck->getChangedCharacters('kissa koira', 'kissa hevonen'));
     $this->assertSame('a  b', $this->precheck->extractText(Node::create([
       'type' => 'page',
       'title' => 'Text',

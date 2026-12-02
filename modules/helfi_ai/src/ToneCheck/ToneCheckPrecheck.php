@@ -23,7 +23,7 @@ class ToneCheckPrecheck {
 
   private const array BUNDLES = ['page'];
 
-  private const float CHANGE_THRESHOLD = 0.01;
+  private const int CHANGED_CHARACTERS_THRESHOLD = 300;
 
   private const int BASELINE_LIFETIME = 86400;
 
@@ -157,7 +157,7 @@ class ToneCheckPrecheck {
       $this->getBaselineStore()->setWithExpire($key, $baseline, self::BASELINE_LIFETIME);
     }
 
-    if ($this->getChangeRatio($baseline, $text) >= self::CHANGE_THRESHOLD) {
+    if ($this->getChangedCharacters($baseline, $text) >= self::CHANGED_CHARACTERS_THRESHOLD) {
       $this->taskStorage->mark($translation, self::TASK);
     }
   }
@@ -200,32 +200,38 @@ class ToneCheckPrecheck {
   }
 
   /**
-   * Calculates the share of changed words between two texts.
+   * Counts the characters of the changed words between two texts.
    *
    * @param string $from
    *   The earlier text.
    * @param string $to
    *   The later text.
    *
-   * @return float
-   *   The share of changed words, from 0 to 1.
+   * @return int
+   *   The number of characters, without whitespace.
    */
-  public function getChangeRatio(string $from, string $to): float {
-    $fromWords = $this->splitWords($from);
-    $toWords = $this->splitWords($to);
-    $total = max(count($fromWords), count($toWords));
-
-    if ($total === 0) {
-      return 0.0;
-    }
+  public function getChangedCharacters(string $from, string $to): int {
     $changed = 0;
 
-    foreach ((new Diff($fromWords, $toWords))->getEdits() as $edit) {
+    foreach ((new Diff($this->splitWords($from), $this->splitWords($to)))->getEdits() as $edit) {
       if ($edit->type !== 'copy') {
-        $changed += max(count($edit->orig ?: []), count($edit->closing ?: []));
+        $changed += max($this->countCharacters($edit->orig ?: []), $this->countCharacters($edit->closing ?: []));
       }
     }
-    return min(1.0, $changed / $total);
+    return $changed;
+  }
+
+  /**
+   * Counts the characters of words.
+   *
+   * @param string[] $words
+   *   The words.
+   *
+   * @return int
+   *   The number of characters.
+   */
+  private function countCharacters(array $words): int {
+    return array_sum(array_map(mb_strlen(...), $words));
   }
 
   /**
