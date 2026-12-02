@@ -425,3 +425,28 @@ function helfi_react_search_update_9024(): void {
     ->set('third_party_settings.field_group', $default['third_party_settings']['field_group'])
     ->save();
 }
+
+/**
+ * UHF-13547: Remove the leftovers of the event list load more field.
+ */
+function helfi_react_search_update_9025(): void {
+  $manager = \Drupal::entityDefinitionUpdateManager();
+
+  // helfi_react_search_update_9003() deleted the field configuration
+  // directly, which left the installed definition and the field tables.
+  $definition = $manager->getFieldStorageDefinition('field_load_more', 'paragraph');
+
+  if (!$definition) {
+    return;
+  }
+  $database = \Drupal::database();
+
+  // Delete the data first, so the tables are dropped instead of being
+  // renamed to deleted field tables that are never purged.
+  foreach (['paragraph__field_load_more', 'paragraph_revision__field_load_more'] as $table) {
+    if ($database->schema()->tableExists($table)) {
+      $database->truncate($table)->execute();
+    }
+  }
+  $manager->uninstallFieldStorageDefinition($definition);
+}

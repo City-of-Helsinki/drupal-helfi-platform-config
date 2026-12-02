@@ -10,7 +10,10 @@ declare(strict_types=1);
 use Drupal\Component\Plugin\Exception\PluginNotFoundException;
 use Drupal\Component\Utility\Html;
 use Drupal\Component\Utility\UrlHelper;
+use Drupal\Core\Config\Entity\ConfigEntityTypeInterface;
 use Drupal\Core\Entity\ContentEntityInterface;
+use Drupal\Core\Entity\ContentEntityTypeInterface;
+use Drupal\Core\Entity\EntityFieldManagerInterface;
 use Drupal\Core\Entity\EntityPublishedInterface;
 use Drupal\Core\Entity\TranslatableInterface;
 use Drupal\Core\Field\BaseFieldDefinition;
@@ -1140,5 +1143,91 @@ function helfi_platform_config_update_11014(array &$sandbox): void {
 function helfi_platform_config_update_11015(): void {
   if (!\Drupal::moduleHandler()->moduleExists('views_bulk_edit')) {
     \Drupal::service('module_installer')->install(['views_bulk_edit']);
+  }
+}
+
+/**
+ * UHF-13547: Install config entity types that were never installed.
+ */
+function helfi_platform_config_update_11016(): void {
+  $manager = \Drupal::entityDefinitionUpdateManager();
+
+  // Config entity types have no storage schema, so installing them only
+  // stores their definition.
+  foreach (\Drupal::entityTypeManager()->getDefinitions() as $id => $entity_type) {
+    if ($entity_type instanceof ConfigEntityTypeInterface && !$manager->getEntityType($id)) {
+      $manager->installEntityType($entity_type);
+    }
+  }
+}
+
+/**
+ * UHF-13547: Remove config entity types that no longer exist.
+ */
+function helfi_platform_config_update_11017(): void {
+  $definitions = \Drupal::keyValue('entity.definitions.installed');
+  $entity_type_manager = \Drupal::entityTypeManager();
+
+  // For example, elasticsearch_connector 8.x removed its cluster and index
+  // config entity types. The classes are gone, so they cannot be uninstalled
+  // normally.
+  $names = \Drupal::database()->select('key_value')
+    ->fields('key_value', ['name'])
+    ->condition('collection', 'entity.definitions.installed')
+    ->condition('name', '%.entity_type', 'LIKE')
+    ->execute()
+    ->fetchCol();
+
+  foreach ($names as $name) {
+    $id = substr($name, 0, -strlen('.entity_type'));
+
+    if (
+      $entity_type_manager->hasDefinition($id) ||
+      !$definitions->get($name) instanceof ConfigEntityTypeInterface
+    ) {
+      continue;
+    }
+    $definitions->delete($name);
+    \Drupal::keyValue("config.entity.key_store.$id")->deleteAll();
+  }
+}
+
+/**
+ * UHF-13547: Install base fields added by external_entities 3.x.
+ */
+function helfi_platform_config_update_11018(): void {
+  $manager = \Drupal::entityDefinitionUpdateManager();
+  $field_manager = \Drupal::service(EntityFieldManagerInterface::class);
+
+  foreach (\Drupal::entityTypeManager()->getDefinitions() as $entity_type_id => $entity_type) {
+    if (
+      !$entity_type instanceof ContentEntityTypeInterface ||
+      $entity_type->getProvider() !== 'external_entities' ||
+      !$manager->getEntityType($entity_type_id)
+    ) {
+      continue;
+    }
+
+    foreach ($field_manager->getFieldStorageDefinitions($entity_type_id) as $field_name => $definition) {
+      // Content translation provides its own author and status fields only
+      // until the entity type's own fields are installed.
+      if ($definition->getProvider() === 'content_translation') {
+        continue;
+      }
+      if (!$manager->getFieldStorageDefinition($field_name, $entity_type_id)) {
+        $manager->installFieldStorageDefinition($field_name, $entity_type_id, $definition->getProvider(), $definition);
+      }
+    }
+    $field_manager->clearCachedFieldDefinitions();
+
+    // Uninstall the content translation fields that are no longer provided.
+    $definitions = $field_manager->getFieldStorageDefinitions($entity_type_id);
+    foreach (['content_translation_uid', 'content_translation_status'] as $field_name) {
+      $installed = $manager->getFieldStorageDefinition($field_name, $entity_type_id);
+
+      if ($installed && !isset($definitions[$field_name])) {
+        $manager->uninstallFieldStorageDefinition($installed);
+      }
+    }
   }
 }
