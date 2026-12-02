@@ -35,7 +35,6 @@ final class PreviewEntityBuilder {
       return NULL;
     }
     // Flag the throwaway entity so the view builder renders unsaved state.
-    // @phpstan-ignore-next-line
     $entity->in_preview = TRUE;
     return $entity;
   }
