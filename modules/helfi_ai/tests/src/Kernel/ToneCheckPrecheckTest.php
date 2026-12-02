@@ -146,10 +146,10 @@ class ToneCheckPrecheckTest extends EntityKernelTestBase {
     $page = $this->createPage(100);
     $this->assertFalse($this->precheck->isPending($page));
 
-    $this->editorSave($page, $this->words('word', 100) . ' ' . $this->words('new', 5));
+    $this->editorSave($page, $this->words('word', 100) . ' ' . $this->words('new', 1));
     $this->assertFalse($this->precheck->isPending($page));
 
-    $this->editorSave($page, $this->words('word', 100) . ' ' . $this->words('new', 13));
+    $this->editorSave($page, $this->words('word', 100) . ' ' . $this->words('new', 2));
     $this->assertTrue($this->precheck->isPending($page));
 
     $this->precheck->complete($page);
