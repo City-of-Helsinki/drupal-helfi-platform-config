@@ -61,11 +61,6 @@ export default class aiToneCheckUi extends Plugin {
 	 * Request the rewrite of the text and return it once complete.
 	 */
 	async _fetchTone(editor, text, controller) {
-		if (MOCK_TONE_CHECK) {
-			await new Promise((resolve) => setTimeout(resolve, 1000));
-			return mockTone(text);
-		}
-
 		const config = editor.config.get('aiToneCheck') || {};
 		const response = await fetch(config.endpoint, {
 			method: 'POST',
