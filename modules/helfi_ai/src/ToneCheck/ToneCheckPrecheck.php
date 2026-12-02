@@ -23,7 +23,7 @@ class ToneCheckPrecheck {
 
   private const array BUNDLES = ['page'];
 
-  private const float CHANGE_THRESHOLD = 0.1;
+  private const float CHANGE_THRESHOLD = 0.01;
 
   private const int BASELINE_LIFETIME = 86400;
 
