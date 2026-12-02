@@ -13,12 +13,14 @@
     "Remove this section once the dependencies have been updated in their respective upstream packages.",
     {
       "glob": "^14.0.2, dependency of ckeditor5-dev-utils",
-      "minimatch": "^11.0.9, dependency of ckeditor5-dev-utils"
+      "minimatch": "^11.0.9, dependency of ckeditor5-dev-utils",
+      "tar": "^8.0.1, dependency of ckeditor5-dev-utils"
     }
   ],
   "overrides": {
     "glob": "^14.0.2",
-    "minimatch": "^11.0.9"
+    "minimatch": "^11.0.9",
+    "tar": "^8.0.1"
   },
   "dependencies": {
     "@biomejs/biome": "^2.5.6",
