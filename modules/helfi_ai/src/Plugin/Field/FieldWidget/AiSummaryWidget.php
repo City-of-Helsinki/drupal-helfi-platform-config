@@ -149,11 +149,26 @@ final class AiSummaryWidget extends WidgetBase implements ContainerFactoryPlugin
       'description' => [
         '#type' => 'html_tag',
         '#tag' => 'div',
-        '#value' => $saved_value === ''
-          ? $this->t('AI generates a summary of the page content as a short list of bullet points. Review the summary and edit it if needed. Keep the bullet points.', options: ['context' => 'Helfi AI'])
-          : $this->t('Generate a new AI summary. It will replace the previous summary.', options: ['context' => 'Helfi AI']),
-        '#attributes' => ['class' => ['description', 'form-item__description']],
+        '#value' => $this->t('AI generates a summary of the page content as a short list of bullet points. Review the summary and edit it if needed. Keep the bullet points.', options: ['context' => 'Helfi AI']),
+        '#attributes' => [
+          'class' => $saved_value === ''
+            ? ['description', 'form-item__description']
+            : ['description', 'form-item__description', 'is-hidden'],
+          'data-ai-summary-description' => 'empty',
+        ],
         '#weight' => 100,
+      ],
+      'regenerate_description' => [
+        '#type' => 'html_tag',
+        '#tag' => 'div',
+        '#value' => $this->t('Generate a new AI summary. It will replace the previous summary.', options: ['context' => 'Helfi AI']),
+        '#attributes' => [
+          'class' => $saved_value === ''
+            ? ['description', 'form-item__description', 'is-hidden']
+            : ['description', 'form-item__description'],
+          'data-ai-summary-description' => 'filled',
+        ],
+        '#weight' => 101,
       ],
       'field_label' => [
         '#type' => 'html_tag',
@@ -163,10 +178,24 @@ final class AiSummaryWidget extends WidgetBase implements ContainerFactoryPlugin
         '#weight' => -10,
       ],
       'generate' => $this->generateButton($saved_value !== '', $field_name, $delta, $wrapper_id),
+      'remove' => [
+        '#type' => 'html_tag',
+        '#tag' => 'button',
+        '#value' => $this->t('Remove', options: ['context' => 'Helfi AI']),
+        '#attributes' => [
+          'type' => 'button',
+          'class' => $saved_value === ''
+            ? ['button', 'button--danger', 'is-hidden']
+            : ['button', 'button--danger'],
+          'data-ai-summary-remove' => '',
+        ],
+        '#weight' => 51,
+      ],
       'summary' => [
         '#type' => 'container',
         '#attributes' => [
           'class' => $saved_value === '' ? ['hidden'] : [],
+          'data-ai-summary-editor' => '',
         ],
         '#weight' => 0,
         'value' => [
@@ -202,12 +231,18 @@ final class AiSummaryWidget extends WidgetBase implements ContainerFactoryPlugin
    *   Render array for the button.
    */
   private function generateButton(bool $has_value, string $field_name, int $delta, string $wrapper_id): array {
-    $ctx = ['context' => 'Helfi AI'];
+    $generate = $this->t('Generate AI summary', options: ['context' => 'Helfi AI']);
+    $regenerate = $this->t('Regenerate AI summary', options: ['context' => 'Helfi AI']);
+    $confirm = $this->t('Regenerating replaces the current AI summary, including any manual changes. Continue?', options: ['context' => 'Helfi AI']);
+
     $button = [
       '#type' => 'button',
-      '#value' => $has_value
-        ? $this->t('Regenerate AI summary', options: $ctx)
-        : $this->t('Generate AI summary', options: $ctx),
+      '#value' => $has_value ? $regenerate : $generate,
+      '#attributes' => [
+        'data-ai-summary-label-generate' => $generate,
+        'data-ai-summary-label-regenerate' => $regenerate,
+        'data-ai-summary-regenerate-confirm' => $confirm,
+      ],
       '#name' => 'ai_summary_generate_' . $field_name . '_' . $delta,
       '#weight' => 50,
       '#ajax' => [
@@ -216,14 +251,14 @@ final class AiSummaryWidget extends WidgetBase implements ContainerFactoryPlugin
         'event' => 'click',
         'progress' => [
           'type' => 'throbber',
-          'message' => $this->t('Generating summary…', options: $ctx),
+          'message' => $this->t('Generating summary…', options: ['context' => 'Helfi AI']),
         ],
       ],
     ];
 
-    $button['#attached']['library'][] = 'helfi_ai/ai_summary_stream';
+    $button['#attached']['library'][] = 'helfi_ai/ai_summary';
     if ($has_value) {
-      $button['#attributes']['data-ai-summary-confirm'] = $this->t('Regenerating replaces the current AI summary, including any manual changes. Continue?', options: $ctx);
+      $button['#attributes']['data-ai-summary-confirm'] = $confirm;
     }
 
     return $button;
