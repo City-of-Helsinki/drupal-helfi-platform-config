@@ -42,15 +42,17 @@ class ToneCheckNotificationProvider implements EntityNotificationProviderInterfa
     if (!$this->currentUser->hasPermission('use helfi ai tone check') || !$this->precheck->isPending($entity)) {
       return [];
     }
-    $url = $entity->toUrl('edit-form', ['query' => ['helfi_ai' => 'tone_check']]);
-    $access = $url->access(return_as_object: TRUE);
+    $access = $entity->access('update', NULL, TRUE);
     $cacheability->addCacheableDependency($access);
 
     if (!$access->isAllowed()) {
       return [];
     }
     return [
-      new EntityNotification($this->t('Check tone', [], ['context' => 'Helfi AI']), $url),
+      new EntityNotification(
+        $this->t('Check tone', [], ['context' => 'Helfi AI']),
+        $entity->toUrl('edit-form', ['query' => ['helfi_ai' => 'tone_check']]),
+      ),
     ];
   }
 
