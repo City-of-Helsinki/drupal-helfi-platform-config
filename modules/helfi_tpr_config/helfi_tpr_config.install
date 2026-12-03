@@ -322,27 +322,16 @@ function helfi_tpr_config_update_11003(): void {
       continue;
     }
     _helfi_tpr_config_make_owner_revisionable($entity_type, $field_manager->getFieldStorageDefinitions($entity_type_id));
-    _helfi_tpr_config_restore_email_schema($entity_type);
 
     $changes = $manager->getChangeList()[$entity_type_id]['field_storage_definitions'] ?? [];
     $definitions = $field_manager->getFieldStorageDefinitions($entity_type_id);
 
+    // Content translation provides its metadata fields, because the entity
+    // types use content_translation_* fields as their owner and published
+    // fields.
     foreach ($changes as $field_name => $change) {
-      $installed = $manager->getFieldStorageDefinition($field_name, $entity_type_id);
-
-      // Content translation provides its metadata fields, because the
-      // entity types use content_translation_* fields as their owner and
-      // published fields.
       if ($change === EntityDefinitionUpdateManagerInterface::DEFINITION_CREATED) {
         $manager->installFieldStorageDefinition($field_name, $entity_type_id, $definitions[$field_name]->getProvider(), $definitions[$field_name]);
-      }
-      // For example, a changed default value doesn't change the schema.
-      elseif (
-        $change === EntityDefinitionUpdateManagerInterface::DEFINITION_UPDATED &&
-        $installed &&
-        !$storage->requiresFieldStorageSchemaChanges($definitions[$field_name], $installed)
-      ) {
-        $manager->updateFieldStorageDefinition($definitions[$field_name]);
       }
     }
   }
@@ -400,45 +389,4 @@ function _helfi_tpr_config_make_owner_revisionable(ContentEntityTypeInterface $e
   $schema_data->set($key, $field_schema);
 
   $manager->updateFieldStorageDefinition($definitions[$field_name]);
-}
-
-/**
- * Restores the missing schema data of the email field of a TPR entity type.
- *
- * The helfi_tpr_update_8048() replaced the email field with a new one, and
- * purging the old field deleted the schema data of the new field too, as the
- * schema data is keyed by the field name. Core requires the schema data to
- * update the field.
- *
- * @param \Drupal\Core\Entity\ContentEntityTypeInterface $entity_type
- *   The entity type.
- */
-function _helfi_tpr_config_restore_email_schema(ContentEntityTypeInterface $entity_type): void {
-  $field_name = 'email';
-  $entity_type_id = $entity_type->id();
-  $data_table = $entity_type->getDataTable();
-  $schema_data = \Drupal::keyValue('entity.storage_schema.sql');
-  $key = "$entity_type_id.field_schema_data.$field_name";
-
-  if (
-    !$data_table ||
-    $schema_data->has($key) ||
-    !\Drupal::entityDefinitionUpdateManager()->getFieldStorageDefinition($field_name, $entity_type_id) ||
-    !\Drupal::database()->schema()->fieldExists($data_table, $field_name)
-  ) {
-    return;
-  }
-
-  // The schema of the email field type.
-  $schema_data->set($key, [
-    $data_table => [
-      'fields' => [
-        $field_name => [
-          'type' => 'varchar',
-          'length' => 254,
-          'not null' => FALSE,
-        ],
-      ],
-    ],
-  ]);
 }
