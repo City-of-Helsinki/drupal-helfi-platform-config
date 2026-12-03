@@ -1,8 +1,63 @@
 /**
  * @file
- * Streams a generated AI summary into the summary editor.
+ * Generates, confirms and removes the AI summary.
  */
-((Drupal) => {
+((Drupal, once) => {
+
+  /**
+   * Switches the summary controls between the empty and filled states.
+   *
+   * @param {HTMLElement} wrapper
+   *   The summary widget wrapper.
+   * @param {boolean} hasSummary
+   *   Whether the editor holds a summary.
+   */
+  const setSummaryState = (wrapper, hasSummary) => {
+    const generate = wrapper.querySelector('[name^="ai_summary_generate_"]');
+
+    generate.value = hasSummary
+      ? generate.dataset.aiSummaryLabelRegenerate
+      : generate.dataset.aiSummaryLabelGenerate;
+    if (hasSummary) {
+      generate.dataset.aiSummaryConfirm = generate.dataset.aiSummaryRegenerateConfirm;
+    } else {
+      delete generate.dataset.aiSummaryConfirm;
+    }
+    wrapper.querySelector('[data-ai-summary-description="empty"]').classList.toggle('is-hidden', hasSummary);
+    wrapper.querySelector('[data-ai-summary-description="filled"]').classList.toggle('is-hidden', !hasSummary);
+    wrapper.querySelector('[data-ai-summary-remove]').classList.toggle('is-hidden', !hasSummary);
+  };
+
+  Drupal.behaviors.helfiAiSummary = {
+    attach(context) {
+      // Confirm before replacing an existing summary.
+      once('ai-summary-confirm', '[name^="ai_summary_generate_"]', context).forEach((button) => {
+        button.addEventListener(
+          'click',
+          (event) => {
+            const message = button.dataset.aiSummaryConfirm;
+            if (message && !window.confirm(message)) {
+              event.preventDefault();
+              event.stopImmediatePropagation();
+            }
+          },
+          true,
+        );
+      });
+
+      once('ai-summary-remove', '[data-ai-summary-remove]', context).forEach((button) => {
+        button.addEventListener('click', () => {
+          const wrapper = button.closest('[id^="ai-summary-"]');
+          const textarea = wrapper.querySelector('textarea[data-ckeditor5-id]');
+
+          Drupal.CKEditor5Instances.get(textarea.dataset.ckeditor5Id).setData('');
+          wrapper.querySelector('[data-ai-summary-editor]').classList.add('hidden');
+          setSummaryState(wrapper, false);
+        });
+      });
+    },
+  };
+
   /**
    * Streams the summary into the editor, showing items as they complete.
    *
@@ -12,6 +67,7 @@
   Drupal.AjaxCommands.prototype.helfiAiSummaryStream = async (_ajax, response) => {
     const wrapper = document.getElementById(response.wrapperId);
     const button = wrapper.querySelector('[name^="ai_summary_generate_"]');
+    const remove = wrapper.querySelector('[data-ai-summary-remove]');
     const textarea = wrapper.querySelector('textarea[data-ckeditor5-id]');
     const editor = Drupal.CKEditor5Instances.get(textarea.dataset.ckeditor5Id);
     const hiddenBox = textarea.closest('.hidden');
@@ -24,6 +80,7 @@
     );
     const throbber = button.nextElementSibling;
     button.disabled = true;
+    remove.disabled = true;
     hiddenBox?.classList.remove('hidden');
     editor.enableReadOnlyMode('helfi-ai-summary');
 
@@ -54,17 +111,7 @@
       }
 
       editor.setData(result);
-      button.value = Drupal.t('Regenerate AI summary', {}, { context: 'Helfi AI' });
-      button.setAttribute(
-        'data-ai-summary-confirm',
-        Drupal.t('Regenerating replaces the current AI summary, including any manual changes. Continue?', {}, { context: 'Helfi AI' }),
-      );
-      wrapper.querySelector(':scope > .description').textContent = Drupal.t(
-        'Generate a new AI summary. It will replace the previous summary.',
-        {},
-        { context: 'Helfi AI' },
-      );
-      Drupal.behaviors.helfiAiSummaryConfirm.attach(wrapper);
+      setSummaryState(wrapper, true);
     } catch {
       editor.setData(previous);
       hiddenBox?.classList.add('hidden');
@@ -75,7 +122,8 @@
     } finally {
       throbber.remove();
       button.disabled = false;
+      remove.disabled = false;
       editor.disableReadOnlyMode('helfi-ai-summary');
     }
   };
-})(Drupal);
+})(Drupal, once);
