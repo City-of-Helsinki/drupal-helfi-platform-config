@@ -116,6 +116,10 @@ msgid "Suggestion rejected."
 msgstr "Förslaget avvisades."
 
 msgctxt "Helfi AI"
+msgid "Revert the suggestion"
+msgstr "Återställ förslaget"
+
+msgctxt "Helfi AI"
 msgid "No tone suggestions for this text."
 msgstr "Inga förslag på tonläge för den här texten."
 

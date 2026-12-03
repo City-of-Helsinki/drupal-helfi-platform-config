@@ -60,7 +60,7 @@ export default class aiToneCheckUi extends Plugin {
 	/**
 	 * Request the rewrite of the text and return it once complete.
 	 */
-	async _fetchTone(editor, text, controller) {
+	async _fetchTone(editor, text, controller, onDelta) {
 		const config = editor.config.get('aiToneCheck') || {};
 		const response = await fetch(config.endpoint, {
 			method: 'POST',
@@ -84,6 +84,9 @@ export default class aiToneCheckUi extends Plugin {
 		await Drupal.helfiAi.readEvents(response, (data) => {
 			if (data.error) {
 				throw new Error('Tone check failed.');
+			}
+			if (data.delta) {
+				onDelta(data.delta);
 			}
 			if (data.done) {
 				result = data.result;
@@ -191,6 +194,12 @@ export default class aiToneCheckUi extends Plugin {
 			},
 		});
 		this._dialog.showModal();
+
+		// Check every text in the background.
+		this._sections.forEach((section, index) => {
+			section.load = this._loadSection(section, controller);
+			section.load.then(() => this._markSection(index)).catch(() => {});
+		});
 		this._selectSection(0);
 	}
 
@@ -209,10 +218,21 @@ export default class aiToneCheckUi extends Plugin {
 		});
 
 		if (section.suggestion === undefined) {
-			container.replaceChildren(
-				this._statusElement(Drupal.t('Checking the tone of the content…', {}, { context: 'Helfi AI' }), true),
-			);
 			section.load ??= this._loadSection(section, controller);
+
+			// Show the original and the rewrite while it streams.
+			const element = this._comparisonElement();
+			const pane = element.querySelector('[data-pane="comparison-suggestion"]');
+			element.querySelector('[data-pane="comparison-original"]').innerHTML = section.original;
+			element
+				.querySelector('.helfi-dialog__actions')
+				.append(this._statusElement(Drupal.t('Checking the tone of the content…', {}, { context: 'Helfi AI' }), true));
+			container.replaceChildren(element);
+
+			section.onDelta = () => {
+				pane.innerHTML = section.streamed;
+			};
+			section.onDelta();
 
 			try {
 				await section.load;
@@ -250,7 +270,13 @@ export default class aiToneCheckUi extends Plugin {
 	async _loadSection(section, controller) {
 		const text = section.editor.getData();
 		const original = this._previewHtml(text, section.editor);
-		const rewrite = this._previewHtml(await this._fetchTone(section.editor, text, controller), section.editor);
+		section.original = original;
+		section.streamed = '';
+		const result = await this._fetchTone(section.editor, text, controller, (delta) => {
+			section.streamed += delta;
+			section.onDelta?.();
+		});
+		const rewrite = this._previewHtml(result, section.editor);
 
 		section.suggestion = rewrite === original ? null : { original, suggestion: rewrite, status: 'pending' };
 	}
@@ -273,10 +299,10 @@ export default class aiToneCheckUi extends Plugin {
 		};
 
 		const link = this._element.querySelectorAll('.ai-tone__section-link')[index];
+		link?.querySelector('.ai-tone__section-status')?.remove();
 		if (!icons[state] || !link) {
 			return;
 		}
-		link.querySelector('.ai-tone__section-status')?.remove();
 		link.insertAdjacentHTML(
 			'beforeend',
 			`<span class="ai-tone__section-status ai-tone__section-status--${state}"><span class="hel-icon hel-icon--${icons[state]}" aria-hidden="true"></span><span class="visually-hidden">${labels[state]}</span></span>`,
@@ -284,10 +310,9 @@ export default class aiToneCheckUi extends Plugin {
 	}
 
 	/**
-	 * Build a suggestion with its original text and actions.
+	 * Build the suggestion and original columns with an actions bar.
 	 */
-	_suggestionElement(index) {
-		const { editor, suggestion } = this._sections[index];
+	_comparisonElement() {
 		const element = document.createElement('div');
 		element.className = 'ai-tone__suggestion';
 		element.innerHTML = `
@@ -302,6 +327,15 @@ export default class aiToneCheckUi extends Plugin {
 				</div>
 			</div>
 			<div class="form-actions helfi-dialog__actions"></div>`;
+		return element;
+	}
+
+	/**
+	 * Build a suggestion with its original text and actions.
+	 */
+	_suggestionElement(index) {
+		const { editor, suggestion } = this._sections[index];
+		const element = this._comparisonElement();
 
 		const panes = [...element.querySelectorAll('.ai-tone__pane')];
 		const [suggestionPane, originalPane] = panes;
@@ -333,10 +367,28 @@ export default class aiToneCheckUi extends Plugin {
 
 		const actions = element.querySelector('.helfi-dialog__actions');
 		const showStatus = () => {
-			actions.textContent =
+			const status = document.createElement('span');
+			status.className = 'ai-tone__decision';
+			status.textContent =
 				suggestion.status === 'accepted'
 					? Drupal.t('Suggestion accepted.', {}, { context: 'Helfi AI' })
 					: Drupal.t('Suggestion rejected.', {}, { context: 'Helfi AI' });
+
+			// Restore the text and show the suggestion actions again.
+			const revert = this._actionButton(
+				Drupal.t('Revert the suggestion', {}, { context: 'Helfi AI' }),
+				'secondary button--revert',
+				() => {
+					if (suggestion.status === 'accepted') {
+						editor.setData(suggestion.previous);
+					}
+					suggestion.status = 'pending';
+					this._markSection(index);
+					this._selectSection(index);
+				},
+				'refresh',
+			);
+			actions.replaceChildren(status, revert);
 		};
 
 		if (suggestion.status !== 'pending') {
@@ -386,6 +438,7 @@ export default class aiToneCheckUi extends Plugin {
 					stopEditing();
 					suggestion.status = status;
 					if (status === 'accepted') {
+						suggestion.previous = editor.getData();
 						editor.setData(suggestion.suggestion);
 					}
 					showStatus();
@@ -449,6 +502,7 @@ export default class aiToneCheckUi extends Plugin {
 		if (!message) {
 			return;
 		}
+		message.classList.replace('messages--status', 'messages--info');
 		message.scrollIntoView({ behavior: 'smooth', block: 'center' });
 
 		// Scroll to the changed text and focus its editor.

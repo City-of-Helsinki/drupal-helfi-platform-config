@@ -122,6 +122,10 @@ msgid "Suggestion rejected."
 msgstr "Ehdotus hylätty."
 
 msgctxt "Helfi AI"
+msgid "Revert the suggestion"
+msgstr "Palauta ehdotus"
+
+msgctxt "Helfi AI"
 msgid "No tone suggestions for this text."
 msgstr "Tekstille ei ole äänensävyehdotuksia."
 
