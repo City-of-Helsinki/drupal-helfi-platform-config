@@ -295,11 +295,3 @@ function helfi_tpr_config_update_11001(&$sandbox): ?FormattableMarkup {
 function helfi_tpr_config_update_11002(): void {
   // Moved the field installation to helfi_ai_update_11003().
 }
-
-/**
- * UHF-13981: Sort content listings by the update time by default.
- */
-function helfi_tpr_config_update_11003(): void {
-  \Drupal::service('helfi_platform_config.config_update_helper')
-    ->update('helfi_tpr_config');
-}
