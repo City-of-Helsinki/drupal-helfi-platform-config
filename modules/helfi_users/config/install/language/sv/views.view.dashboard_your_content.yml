@@ -48,7 +48,7 @@ display:
         operations:
           label: Funktioner
         changed_at:
-          label: Uppdaterad
+          label: 'Uppdaterad av användare'
       pager:
         options:
           tags:
