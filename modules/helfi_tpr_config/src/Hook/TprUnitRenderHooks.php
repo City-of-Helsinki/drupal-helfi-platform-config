@@ -32,7 +32,6 @@ class TprUnitRenderHooks {
       return;
     }
     // card_heading_level is not a real entity field.
-    // @phpstan-ignore-next-line property.notFound
     $entity->card_heading_level = 'h3';
   }
 
