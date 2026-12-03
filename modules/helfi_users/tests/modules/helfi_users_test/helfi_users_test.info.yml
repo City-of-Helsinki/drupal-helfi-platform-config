@@ -1,0 +1,5 @@
+name: 'Helfi users test'
+type: module
+description: 'Test helpers for helfi_users.'
+package: Testing
+core_version_requirement: ^10 || ^11
