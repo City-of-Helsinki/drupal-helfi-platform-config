@@ -14,7 +14,11 @@ use Drupal\Core\Config\Entity\ConfigEntityTypeInterface;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\ContentEntityTypeInterface;
 use Drupal\Core\Entity\EntityFieldManagerInterface;
+use Drupal\Core\Entity\EntityLastInstalledSchemaRepositoryInterface;
 use Drupal\Core\Entity\EntityPublishedInterface;
+use Drupal\Core\Entity\FieldableEntityInterface;
+use Drupal\Core\Entity\Sql\DefaultTableMapping;
+use Drupal\Core\Entity\Sql\SqlEntityStorageInterface;
 use Drupal\Core\Entity\TranslatableInterface;
 use Drupal\Core\Field\BaseFieldDefinition;
 use Drupal\Core\Field\FieldPurger;
@@ -23,6 +27,7 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\Utility\UpdateException;
 use Drupal\entity\BundleFieldDefinition;
 use Drupal\field\Entity\FieldStorageConfig;
+use Drupal\field\FieldStorageConfigInterface;
 use Drupal\helfi_api_base\Environment\ActiveProjectRoles;
 use Drupal\helfi_api_base\Environment\EnvironmentResolverInterface;
 use Drupal\helfi_api_base\Environment\Project;
@@ -1228,6 +1233,72 @@ function helfi_platform_config_update_11018(): void {
       if ($installed && !isset($definitions[$field_name])) {
         $manager->uninstallFieldStorageDefinition($installed);
       }
+    }
+  }
+}
+
+/**
+ * UHF-13547: Remove the schema versions of modules that are not installed.
+ */
+function helfi_platform_config_update_11019(): void {
+  // Uninstalling a module removes its schema version. Leftover versions of
+  // removed modules make 'drush updatedb' warn about missing modules.
+  $installed = \Drupal::config('core.extension')->get('module') ?? [];
+  $schema = \Drupal::keyValue('system.schema');
+
+  $modules = array_diff(array_keys($schema->getAll()), array_keys($installed));
+  $schema->deleteMultiple($modules);
+}
+
+/**
+ * UHF-13547: Remove fields whose configuration was deleted directly.
+ */
+function helfi_platform_config_update_11020(): void {
+  $manager = \Drupal::entityDefinitionUpdateManager();
+  $entity_type_manager = \Drupal::entityTypeManager();
+  $repository = \Drupal::service(EntityLastInstalledSchemaRepositoryInterface::class);
+  $database = \Drupal::database();
+
+  // Some update and uninstall hooks deleted field storage configuration
+  // directly, which left the installed definitions and the field tables
+  // behind. For example, paragraph field_load_more and
+  // field_content_liftup_unit.
+  foreach ($entity_type_manager->getDefinitions() as $entity_type_id => $entity_type) {
+    if (
+      !$entity_type->entityClassImplements(FieldableEntityInterface::class) ||
+      !$manager->getEntityType($entity_type_id)
+    ) {
+      continue;
+    }
+    $storage = $entity_type_manager->getStorage($entity_type_id);
+
+    foreach ($repository->getLastInstalledFieldStorageDefinitions($entity_type_id) as $field_name => $definition) {
+      if (
+        !$definition instanceof FieldStorageConfigInterface ||
+        FieldStorageConfig::loadByName($entity_type_id, $field_name)
+      ) {
+        continue;
+      }
+
+      // Delete the data first, so the tables are dropped instead of being
+      // renamed to deleted field tables that are never purged. The data
+      // cannot be used without the field configuration.
+      $table_mapping = $storage instanceof SqlEntityStorageInterface ? $storage->getTableMapping() : NULL;
+
+      if ($table_mapping instanceof DefaultTableMapping) {
+        $tables = [$table_mapping->getDedicatedDataTableName($definition)];
+
+        if ($entity_type->isRevisionable()) {
+          $tables[] = $table_mapping->getDedicatedRevisionTableName($definition);
+        }
+
+        foreach ($tables as $table) {
+          if ($database->schema()->tableExists($table)) {
+            $database->truncate($table)->execute();
+          }
+        }
+      }
+      $manager->uninstallFieldStorageDefinition($definition);
     }
   }
 }

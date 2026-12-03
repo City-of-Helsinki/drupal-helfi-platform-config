@@ -7,18 +7,23 @@
 
 declare(strict_types=1);
 
+use Drupal\field\Entity\FieldStorageConfig;
+
 /**
  * Implements hook_uninstall().
  */
 function helfi_paragraphs_content_liftup_uninstall(): void {
+  // Delete the field through the field API, so its installed definition is
+  // removed and its data is purged. Deleting the configuration directly
+  // leaves the field tables behind.
+  FieldStorageConfig::loadByName('paragraph', 'field_content_liftup_unit')?->delete();
+
   $config_factory = Drupal::configFactory();
 
   // The configurations to remove.
   $configs = [
     'core.entity_form_display.paragraph.content_liftup.default',
     'core.entity_view_display.paragraph.content_liftup.default',
-    'field.field.paragraph.content_liftup.field_content_liftup_unit',
-    'field.storage.paragraph.field_content_liftup_unit',
     'paragraphs.paragraphs_type.content_liftup',
   ];
 
@@ -29,7 +34,6 @@ function helfi_paragraphs_content_liftup_uninstall(): void {
 
   // The optional configurations to remove.
   $optional_configs = [
-    'field.field.paragraph.content_liftup.field_content_liftup_unit',
     'paragraphs.paragraphs_type.content_liftup',
   ];
 
