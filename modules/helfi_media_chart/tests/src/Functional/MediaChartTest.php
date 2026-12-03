@@ -100,14 +100,11 @@ class MediaChartTest extends BrowserTestBase {
     if ($field_storage) {
       $field_config = FieldConfig::loadByName($entity_type, $entity_bundle, $field_name);
 
-      // Set the default text format for the field to 'plain_text'.
-      $field_config->set('third_party_settings', [
-        'allowed_formats' => [
-          'allowed_formats' => [
-            'plain_text',
-          ],
-        ],
-      ]);
+      // Allow only the 'plain_text' format, because the formats the field
+      // allows by default don't exist in the test site.
+      $settings = $field_config->getSettings();
+      $settings['allowed_formats'] = ['plain_text'];
+      $field_config->set('settings', $settings);
       $field_config->save();
     }
   }
