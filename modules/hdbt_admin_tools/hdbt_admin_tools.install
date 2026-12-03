@@ -125,3 +125,11 @@ function hdbt_admin_tools_update_9010(): void {
     $config_installer->installDefaultConfig('module', $module);
   }
 }
+
+/**
+ * UHF-13981: Sort content listings by the update time by default.
+ */
+function hdbt_admin_tools_update_11001(): void {
+  \Drupal::service('helfi_platform_config.config_update_helper')
+    ->update('hdbt_admin_tools');
+}

@@ -786,7 +786,7 @@ display:
             content_translation_status: content_translation_status
             content_translation_changed: content_translation_changed
             operations: operations
-          default: content_translation_status
+          default: content_translation_changed
           info:
             views_bulk_operations_bulk_form:
               align: ''

@@ -54,7 +54,7 @@ display:
         operations:
           label: Toimenpiteet
         changed_at:
-          label: 'Käyttäjän tallentama'
+          label: Päivitetty
       pager:
         options:
           tags:
