@@ -6,6 +6,7 @@ core_version_requirement: ^10 || ^11
 dependencies:
   - drupal:node
   - drupal:user
+  - field_group:field_group
   - helfi_platform_config:helfi_platform_config
   - helfi_user_roles:helfi_user_roles
   - views_bulk_edit:views_bulk_edit
