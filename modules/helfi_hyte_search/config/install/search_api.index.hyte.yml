@@ -30,6 +30,12 @@ field_settings:
     dependencies:
       module:
         - helfi_tpr
+  instance:
+    label: Instance
+    property_path: custom_value
+    type: string
+    configuration:
+      value: '[site:helfi-current-instance]'
   name:
     label: Name
     datasource_id: 'entity:tpr_service'
@@ -105,8 +111,9 @@ processor_settings:
   scored_reference_parent: {  }
   units_for_service: {  }
 tracker_settings:
-  default:
+  parallel:
     indexing_order: fifo
+    claim_timeout: 60
 options:
   cron_limit: 50
   delete_on_fail: true
