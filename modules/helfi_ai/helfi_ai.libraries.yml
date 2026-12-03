@@ -6,7 +6,7 @@ stream:
   dependencies:
     - core/drupal
 
-# Generates, confirms and removes the AI summary.
+# Streams the AI summary into the AI summary field.
 ai_summary:
   version: HELFI_DEPLOYMENT_IDENTIFIER
   js:

@@ -1,6 +1,6 @@
 /**
  * @file
- * Generates, confirms and removes the AI summary.
+ * Streams the AI summary into the AI summary field.
  */
 ((Drupal, once) => {
 
@@ -45,6 +45,7 @@
         );
       });
 
+      // Empty and hide the summary.
       once('ai-summary-remove', '[data-ai-summary-remove]', context).forEach((button) => {
         button.addEventListener('click', () => {
           const wrapper = button.closest('[id^="ai-summary-"]');
