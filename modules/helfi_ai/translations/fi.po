@@ -76,37 +76,85 @@ msgid "Check tone"
 msgstr "Tarkista äänensävy"
 
 msgctxt "Helfi AI"
-msgid "Checking tone…"
-msgstr "Tarkistetaan äänensävyä…"
-
-msgctxt "Helfi AI"
 msgid "Checking the tone of the content…"
 msgstr "Tarkistetaan sisällön äänensävyä…"
-
-msgctxt "Helfi AI"
-msgid "Replace the content with an AI-generated version"
-msgstr "Korvaa sisältö tekoälyn luomalla versiolla"
 
 msgctxt "Helfi AI"
 msgid "Cancel"
 msgstr "Peruuta"
 
 msgctxt "Helfi AI"
-msgid "Close"
-msgstr "Sulje"
-
-msgctxt "Helfi AI"
-msgid "Comparison"
-msgstr "Vertaile"
-
-msgctxt "Helfi AI"
-msgid "Original content"
-msgstr "Alkuperäinen sisältö"
-
-msgctxt "Helfi AI"
-msgid "Suggested content"
-msgstr "Ehdotettu sisältö"
-
-msgctxt "Helfi AI"
 msgid "Differences"
 msgstr "Erot"
+
+msgctxt "Helfi AI"
+msgid "The tone check suggestions (1 suggestion on this page)"
+msgid_plural "The tone check suggestions (@count suggestions on this page)"
+msgstr[0] "Äänensävyehdotukset (1 ehdotus tällä sivulla)"
+msgstr[1] "Äänensävyehdotukset (@count ehdotusta tällä sivulla)"
+
+msgctxt "Helfi AI"
+msgid "@number. suggestion"
+msgstr "@number. ehdotus"
+
+msgctxt "Helfi AI"
+msgid "Suggestion"
+msgstr "Ehdotus"
+
+msgctxt "Helfi AI"
+msgid "Original"
+msgstr "Alkuperäinen"
+
+msgctxt "Helfi AI"
+msgid "Accept suggestion"
+msgstr "Hyväksy ehdotus"
+
+msgctxt "Helfi AI"
+msgid "Reject suggestion"
+msgstr "Hylkää ehdotus"
+
+msgctxt "Helfi AI"
+msgid "Suggestion accepted."
+msgstr "Ehdotus hyväksytty."
+
+msgctxt "Helfi AI"
+msgid "Suggestion rejected."
+msgstr "Ehdotus hylätty."
+
+msgctxt "Helfi AI"
+msgid "Revert the suggestion"
+msgstr "Palauta ehdotus"
+
+msgctxt "Helfi AI"
+msgid "No tone suggestions for this text."
+msgstr "Tekstille ei ole äänensävyehdotuksia."
+
+msgctxt "Helfi AI"
+msgid "Accepted"
+msgstr "Hyväksytty"
+
+msgctxt "Helfi AI"
+msgid "Rejected"
+msgstr "Hylätty"
+
+msgctxt "Helfi AI"
+msgid "No changes"
+msgstr "Ei muutoksia"
+
+msgctxt "Helfi AI"
+msgid "Edit suggestion"
+msgstr "Muokkaa ehdotusta"
+
+msgctxt "Helfi AI"
+msgid "Done editing"
+msgstr "Valmis"
+
+msgctxt "Helfi AI"
+msgid "The tone check changed 1 text. Save the page to keep the change."
+msgid_plural "The tone check changed @count texts. Save the page to keep the changes."
+msgstr[0] "Äänensävyn tarkistus muutti yhden tekstin. Tallenna sivu, jotta muutos säilyy."
+msgstr[1] "Äänensävyn tarkistus muutti @count tekstiä. Tallenna sivu, jotta muutokset säilyvät."
+
+msgctxt "Helfi AI"
+msgid "The tone check made no changes to the content."
+msgstr "Äänensävyn tarkistus ei tehnyt muutoksia sisältöön."

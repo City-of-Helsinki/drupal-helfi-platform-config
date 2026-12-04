@@ -96,7 +96,11 @@ final class AiToneCheck extends CKEditor5PluginDefault implements ContainerFacto
 
     $node = $this->routeMatch->getParameter('node');
 
-    if ($this->routeMatch->getRouteName() === 'entity.node.edit_form' && $node instanceof NodeInterface && $node->hasTranslation($langcode)) {
+    if (
+      $this->routeMatch->getRouteName() === 'entity.node.edit_form' &&
+      $node instanceof NodeInterface &&
+      $node->hasTranslation($langcode)
+    ) {
       $static_plugin_config['aiToneCheck']['entityType'] = 'node';
       $static_plugin_config['aiToneCheck']['entityId'] = (string) $node->id();
     }
