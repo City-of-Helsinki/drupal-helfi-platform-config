@@ -11,7 +11,7 @@ use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Field\EntityReferenceFieldItemListInterface;
 use Drupal\Core\KeyValueStore\KeyValueExpirableFactoryInterface;
 use Drupal\Core\KeyValueStore\KeyValueStoreExpirableInterface;
-use Drupal\helfi_entity_task\EntityTaskStorage;
+use Drupal\helfi_platform_config\EntityTask\EntityTaskStorage;
 use Drupal\node\NodeInterface;
 
 /**
@@ -44,7 +44,7 @@ class ToneCheckPrecheck {
   private array $editorSaves = [];
 
   public function __construct(
-    private readonly ?EntityTaskStorage $taskStorage,
+    private readonly EntityTaskStorage $taskStorage,
     private readonly ConfigFactoryInterface $configFactory,
     private readonly KeyValueExpirableFactoryInterface $keyValueExpirableFactory,
     private readonly TimeInterface $time,
@@ -61,8 +61,7 @@ class ToneCheckPrecheck {
    *   TRUE if the tone check is enabled for the node's bundle.
    */
   public function applies(NodeInterface $node): bool {
-    return $this->taskStorage !== NULL
-      && in_array($node->bundle(), self::BUNDLES, TRUE)
+    return in_array($node->bundle(), self::BUNDLES, TRUE)
       && $this->configFactory->get('helfi_ai.settings')->get('enable_tone_check');
   }
 
@@ -86,7 +85,7 @@ class ToneCheckPrecheck {
    *   TRUE if the tone check is pending.
    */
   public function isPending(NodeInterface $node): bool {
-    return $this->applies($node) && $this->taskStorage?->isPending($node, self::TASK);
+    return $this->applies($node) && $this->taskStorage->isPending($node, self::TASK);
   }
 
   /**
@@ -96,7 +95,7 @@ class ToneCheckPrecheck {
    *   The node translation.
    */
   public function complete(NodeInterface $node): void {
-    $this->taskStorage?->complete($node, self::TASK);
+    $this->taskStorage->complete($node, self::TASK);
   }
 
   /**
@@ -109,7 +108,7 @@ class ToneCheckPrecheck {
    *   The cache tags.
    */
   public function getCacheTags(NodeInterface $node): array {
-    return $this->taskStorage?->getCacheTags($node) ?? [];
+    return $this->taskStorage->getCacheTags($node);
   }
 
   /**
@@ -122,7 +121,7 @@ class ToneCheckPrecheck {
     $langcode = $this->editorSaves[(string) $node->uuid()] ?? NULL;
     unset($this->editorSaves[(string) $node->uuid()]);
 
-    if ($langcode === NULL || !$this->taskStorage || !$this->applies($node) || !$node->hasTranslation($langcode)) {
+    if ($langcode === NULL || !$this->applies($node) || !$node->hasTranslation($langcode)) {
       return;
     }
     $translation = $node->getTranslation($langcode);

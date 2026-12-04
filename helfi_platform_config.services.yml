@@ -129,6 +129,8 @@ services:
   Drupal\helfi_platform_config\HeadingIdInjector: ~
   Drupal\helfi_platform_config\EventSubscriber\HeadingIdResponseSubscriber: ~
 
+  Drupal\helfi_platform_config\EntityTask\EntityTaskStorage: ~
+
   Drupal\helfi_platform_config\EntityNotifications\EntityNotificationManager: ~
   Drupal\helfi_platform_config\EntityNotifications\EntityNotificationLazyBuilder: ~
   Drupal\helfi_platform_config\EntityNotifications\OutdatedTranslationNotificationProvider:

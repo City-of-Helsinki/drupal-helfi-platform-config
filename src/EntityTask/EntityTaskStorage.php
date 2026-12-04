@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Drupal\helfi_entity_task;
+namespace Drupal\helfi_platform_config\EntityTask;
 
 use Drupal\Component\Datetime\TimeInterface;
 use Drupal\Core\Cache\CacheTagsInvalidatorInterface;
@@ -106,7 +106,7 @@ class EntityTaskStorage {
    * @return array|null
    *   The row with status and updated, or NULL if there is none.
    *
-   * @phpstan-return array{status: \Drupal\helfi_entity_task\EntityTaskStatus, updated: int}|null
+   * @phpstan-return array{status: \Drupal\helfi_platform_config\EntityTask\EntityTaskStatus, updated: int}|null
    */
   private function loadRow(EntityInterface $entity, string $task): ?array {
     $query = $this->connection->select(self::TABLE, 't')
@@ -133,7 +133,7 @@ class EntityTaskStorage {
    *   The entity translation.
    * @param string $task
    *   The task ID.
-   * @param \Drupal\helfi_entity_task\EntityTaskStatus $status
+   * @param \Drupal\helfi_platform_config\EntityTask\EntityTaskStatus $status
    *   The status.
    */
   private function setStatus(EntityInterface $entity, string $task, EntityTaskStatus $status): void {

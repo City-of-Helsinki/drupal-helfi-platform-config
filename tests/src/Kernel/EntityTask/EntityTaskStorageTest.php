@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Drupal\Tests\helfi_entity_task\Kernel;
+namespace Drupal\Tests\helfi_platform_config\Kernel\EntityTask;
 
 use Drupal\entity_test\Entity\EntityTest;
-use Drupal\helfi_entity_task\EntityTaskStorage;
+use Drupal\helfi_platform_config\EntityTask\EntityTaskStorage;
 use Drupal\KernelTests\Core\Entity\EntityKernelTestBase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
@@ -14,7 +14,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 /**
  * Tests the entity task storage.
  */
-#[Group('helfi_entity_task')]
+#[Group('helfi_platform_config')]
 #[CoversClass(EntityTaskStorage::class)]
 #[RunTestsInSeparateProcesses]
 class EntityTaskStorageTest extends EntityKernelTestBase {
@@ -23,14 +23,17 @@ class EntityTaskStorageTest extends EntityKernelTestBase {
    * {@inheritdoc}
    */
   protected static $modules = [
-    'helfi_entity_task',
+    'helfi_platform_config',
+    'helfi_api_base',
+    'config_rewrite',
+    'diff',
   ];
 
   /**
    * Tasks are marked, completed and invalidate the entity's cache tags.
    */
   public function testTaskStatus(): void {
-    $this->installSchema('helfi_entity_task', ['helfi_entity_task']);
+    $this->installSchema('helfi_platform_config', ['helfi_entity_task']);
     $storage = $this->container->get(EntityTaskStorage::class);
     $checksum = $this->container->get('cache_tags.invalidator.checksum');
     $entity = EntityTest::create(['name' => 'Test']);
