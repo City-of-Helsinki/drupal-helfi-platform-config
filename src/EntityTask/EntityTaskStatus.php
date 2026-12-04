@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Drupal\helfi_entity_task;
+namespace Drupal\helfi_platform_config\EntityTask;
 
 /**
  * The status of an entity task.

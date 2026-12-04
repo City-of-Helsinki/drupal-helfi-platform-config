@@ -6,7 +6,7 @@ namespace Drupal\Tests\helfi_ai\Kernel;
 
 use Drupal\helfi_ai\Controller\TextStreamController;
 use Drupal\helfi_ai\Service\TextServicesGenerator;
-use Drupal\helfi_entity_task\EntityTaskStorage;
+use Drupal\helfi_platform_config\EntityTask\EntityTaskStorage;
 use Drupal\KernelTests\Core\Entity\EntityKernelTestBase;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
@@ -43,7 +43,6 @@ class TextStreamControllerTest extends EntityKernelTestBase {
     'node',
     'language',
     'helfi_ai',
-    'helfi_entity_task',
     'system',
   ];
 
@@ -164,7 +163,7 @@ class TextStreamControllerTest extends EntityKernelTestBase {
    */
   public function testToneCheckCompletesPostedPage(): void {
     $this->installEntitySchema('node');
-    $this->installSchema('helfi_entity_task', ['helfi_entity_task']);
+    $this->installSchema('helfi_platform_config', ['helfi_entity_task']);
     NodeType::create(['type' => 'page', 'name' => 'Page'])->save();
     $node = Node::create(['type' => 'page', 'title' => 'Page']);
     $node->save();

@@ -51,8 +51,11 @@ final class ConfigUpdater implements ConfigUpdaterInterface {
    */
   public function updatePermissions(array $permissionMap) : void {
     foreach ($permissionMap as $rid => $permissions) {
+      // Modules grant permissions to roles that not every site has, such as
+      // the survey_editor role from helfi_node_survey. Skip the missing roles:
+      // the permissions are granted by the next update once the role exists.
       if (!$role = $this->entityTypeManager->getStorage('user_role')->load($rid)) {
-        throw new \InvalidArgumentException("Role ($rid) not found.");
+        continue;
       }
       array_map(fn (string $permission) => $role->grantPermission($permission), $permissions);
       $role->save();

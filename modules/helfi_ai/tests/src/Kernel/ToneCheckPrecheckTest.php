@@ -37,7 +37,6 @@ class ToneCheckPrecheckTest extends EntityKernelTestBase {
     'node',
     'language',
     'helfi_ai',
-    'helfi_entity_task',
     'system',
   ];
 
@@ -54,7 +53,7 @@ class ToneCheckPrecheckTest extends EntityKernelTestBase {
 
     $this->installEntitySchema('node');
     $this->installSchema('node', ['node_access']);
-    $this->installSchema('helfi_entity_task', ['helfi_entity_task']);
+    $this->installSchema('helfi_platform_config', ['helfi_entity_task']);
     $this->installConfig(['system', 'helfi_ai']);
     $this->config('helfi_ai.settings')->set('enable_tone_check', TRUE)->save();
 

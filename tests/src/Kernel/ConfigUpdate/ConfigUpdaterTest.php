@@ -121,4 +121,21 @@ class ConfigUpdaterTest extends KernelTestBase {
     $this->assertEquals(DrushCommands::EXIT_SUCCESS, $drush->update('helfi_platform_config_update_test'));
   }
 
+  /**
+   * Tests that permissions for roles that don't exist are skipped.
+   */
+  public function testUpdatePermissionsSkipsMissingRoles() : void {
+    $this->assertNull(Role::load('missing_role'));
+
+    /** @var \Drupal\helfi_platform_config\ConfigUpdate\ConfigUpdater $sut */
+    $sut = $this->container->get(ConfigUpdater::class);
+    $sut->updatePermissions([
+      'missing_role' => ['access content'],
+      'admin' => ['access content'],
+    ]);
+
+    $this->assertNull(Role::load('missing_role'), 'The missing role is not created.');
+    $this->assertTrue(Role::load('admin')->hasPermission('access content'), 'Roles listed after a missing role are still updated.');
+  }
+
 }

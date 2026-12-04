@@ -30,6 +30,60 @@ use Drupal\paragraphs\ParagraphInterface;
 use Drupal\user\Entity\User;
 
 /**
+ * Implements hook_schema().
+ *
+ * @phpstan-return array<string, mixed>
+ */
+function helfi_platform_config_schema(): array {
+  $schema = [];
+
+  $schema['helfi_entity_task'] = [
+    'description' => 'Tasks to do on entity translations.',
+    'fields' => [
+      'entity_type' => [
+        'type' => 'varchar_ascii',
+        'length' => 32,
+        'not null' => TRUE,
+        'description' => 'The entity type ID.',
+      ],
+      'entity_id' => [
+        'type' => 'varchar_ascii',
+        'length' => 128,
+        'not null' => TRUE,
+        'description' => 'The entity ID.',
+      ],
+      'langcode' => [
+        'type' => 'varchar_ascii',
+        'length' => 12,
+        'not null' => TRUE,
+        'description' => 'The translation language code.',
+      ],
+      'task' => [
+        'type' => 'varchar_ascii',
+        'length' => 64,
+        'not null' => TRUE,
+        'description' => 'The task ID, e.g. tone_check.',
+      ],
+      'status' => [
+        'type' => 'varchar_ascii',
+        'length' => 16,
+        'not null' => TRUE,
+        'description' => 'The task status: pending or done.',
+      ],
+      'updated' => [
+        'type' => 'int',
+        'not null' => TRUE,
+        'default' => 0,
+        'description' => 'Timestamp of the last status change.',
+      ],
+    ],
+    'primary key' => ['entity_type', 'entity_id', 'langcode', 'task'],
+  ];
+
+  return $schema;
+}
+
+/**
  * Implements hook_update_dependencies().
  */
 function helfi_platform_config_update_dependencies() : array {
@@ -1140,5 +1194,16 @@ function helfi_platform_config_update_11014(array &$sandbox): void {
 function helfi_platform_config_update_11015(): void {
   if (!\Drupal::moduleHandler()->moduleExists('views_bulk_edit')) {
     \Drupal::service('module_installer')->install(['views_bulk_edit']);
+  }
+}
+
+/**
+ * UHF-13926: Create the helfi_entity_task table.
+ */
+function helfi_platform_config_update_11016(): void {
+  $schema = \Drupal::database()->schema();
+
+  if (!$schema->tableExists('helfi_entity_task')) {
+    $schema->createTable('helfi_entity_task', helfi_platform_config_schema()['helfi_entity_task']);
   }
 }
