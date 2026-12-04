@@ -1,8 +1,6 @@
 <div class="ai-title-suggestions">
-  <div>
-    <p class="helfi-dialog__heading">{{ 'Original title:'|t({}, {'context': 'Helfi AI'}) }}</p>
-    <p class="helfi-dialog__text">{{ original_title ?: '–' }}</p>
-  </div>
+  <p class="helfi-dialog__heading">{{ 'Original title:'|t({}, {'context': 'Helfi AI'}) }}</p>
+  <p class="helfi-dialog__text">{{ original_title ?: '–' }}</p>
   <fieldset class="helfi-dialog__options">
     <legend class="helfi-dialog__heading">{{ 'AI suggestions:'|t({}, {'context': 'Helfi AI'}) }}</legend>
     {% for suggestion in suggestions %}
