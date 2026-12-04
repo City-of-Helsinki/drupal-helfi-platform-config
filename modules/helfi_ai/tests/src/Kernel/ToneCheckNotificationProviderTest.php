@@ -34,7 +34,6 @@ class ToneCheckNotificationProviderTest extends EntityKernelTestBase {
     'node',
     'language',
     'helfi_ai',
-    'helfi_entity_task',
     'system',
   ];
 
