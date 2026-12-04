@@ -4,7 +4,7 @@
          beStrictAboutTestsThatDoNotTestAnything="true"
          beStrictAboutOutputDuringTests="true"
          beStrictAboutChangesToGlobalState="true"
-         bootstrap="/app/public/core/tests/bootstrap.php"
+         bootstrap="/app/tests/bootstrap.php"
          failOnRisky="true"
          failOnWarning="true"
          failOnDeprecation="false"
