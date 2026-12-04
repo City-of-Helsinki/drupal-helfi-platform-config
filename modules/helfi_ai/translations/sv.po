@@ -66,6 +66,10 @@ msgid "Generate a new AI summary. It will replace the previous summary."
 msgstr "Skapa en ny AI-sammanfattning. Den ersätter den tidigare sammanfattningen."
 
 msgctxt "Helfi AI"
+msgid "Remove"
+msgstr "Ta bort"
+
+msgctxt "Helfi AI"
 msgid "Check tone"
 msgstr "Kontrollera ton"
 
