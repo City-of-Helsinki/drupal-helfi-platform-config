@@ -382,7 +382,7 @@ display:
           group_type: group
           admin_label: ''
           plugin_id: field
-          label: 'Updated by user'
+          label: Updated
           exclude: false
           alter:
             alter_text: false
@@ -740,7 +740,7 @@ display:
             status: status
             changed_at: changed_at
             operations: operations
-          default: '-1'
+          default: changed_at
           info:
             views_bulk_operations_bulk_form:
               align: ''
@@ -791,7 +791,7 @@ display:
               responsive: ''
             changed_at:
               sortable: true
-              default_sort_order: asc
+              default_sort_order: desc
               align: ''
               separator: ''
               empty_column: false
