@@ -74,7 +74,7 @@ class ThemeHooksTest extends KernelTestBase {
       '#suggestions' => ['First title'],
     ]);
 
-    $this->assertStringContainsString('<p class="ai-title-suggestions__original-value">–</p>', $markup, 'A missing original title is shown as a dash.');
+    $this->assertStringContainsString('<p class="helfi-dialog__text">–</p>', $markup, 'A missing original title is shown as a dash.');
 
     $markup = $this->renderBuild([
       '#theme' => 'ai_message',

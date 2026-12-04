@@ -35,6 +35,7 @@ title_suggest:
     - core/once
     - core/jquery
     - core/drupal.dialog
+    - hdbt/hdbt-icons
 
 # Tone-check CKEditor 5 plugin.
 tone_check:
@@ -43,4 +44,7 @@ tone_check:
     assets/js/build/aiToneCheck.js: { preprocess: false, minified: true }
   dependencies:
     - core/ckeditor5
+    - core/drupal.dialog
+    - core/drupal.message
+    - hdbt/hdbt-icons
     - helfi_ai/stream
