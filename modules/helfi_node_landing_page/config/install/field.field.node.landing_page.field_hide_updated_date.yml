@@ -1,0 +1,23 @@
+uuid: 51828456-adee-4181-87cd-03ed4d951045
+langcode: en
+status: true
+dependencies:
+  config:
+    - field.storage.node.field_hide_updated_date
+    - node.type.landing_page
+id: node.landing_page.field_hide_updated_date
+field_name: field_hide_updated_date
+entity_type: node
+bundle: landing_page
+label: 'Hide updated date'
+description: 'Select to hide the content updated date from the end of the page.'
+required: false
+translatable: false
+default_value:
+  -
+    value: 0
+default_value_callback: ''
+settings:
+  on_label: 'true'
+  off_label: 'false'
+field_type: boolean

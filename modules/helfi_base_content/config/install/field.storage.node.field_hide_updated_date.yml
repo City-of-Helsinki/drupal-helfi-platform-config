@@ -1,0 +1,21 @@
+uuid: cfb303f3-3a36-4fa7-94e5-8a60ecc58fff
+langcode: en
+status: true
+dependencies:
+  enforced:
+    module:
+      - helfi_base_content
+  module:
+    - node
+id: node.field_hide_updated_date
+field_name: field_hide_updated_date
+entity_type: node
+type: boolean
+settings: {  }
+module: core
+locked: false
+cardinality: 1
+translatable: true
+indexes: {  }
+persist_with_no_fields: false
+custom_storage: false

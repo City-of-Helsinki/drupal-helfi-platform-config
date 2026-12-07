@@ -6,6 +6,7 @@ dependencies:
     - field.field.node.landing_page.field_content
     - field.field.node.landing_page.field_has_hero
     - field.field.node.landing_page.field_hero
+    - field.field.node.landing_page.field_hide_updated_date
     - field.field.node.landing_page.field_liftup_image
     - field.field.node.landing_page.field_metatags
     - node.type.landing_page
@@ -72,6 +73,13 @@ content:
         add_above: '0'
         collapse_edit_all: '0'
         duplicate: '0'
+    third_party_settings: {  }
+  field_hide_updated_date:
+    type: boolean_checkbox
+    weight: 8
+    region: content
+    settings:
+      display_label: true
     third_party_settings: {  }
   field_liftup_image:
     type: media_library_widget
