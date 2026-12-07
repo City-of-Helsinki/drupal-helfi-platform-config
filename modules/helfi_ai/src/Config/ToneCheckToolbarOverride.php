@@ -94,7 +94,7 @@ final class ToneCheckToolbarOverride implements ConfigFactoryOverrideInterface {
   }
 
   /**
-   * Checks if AI tone check is enabled on a core site in the active environment.
+   * Checks if AI tone check is enabled for the active site and environment.
    *
    * @return bool
    *   TRUE if AI tone check is enabled.
