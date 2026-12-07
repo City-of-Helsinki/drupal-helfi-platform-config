@@ -157,7 +157,7 @@ class FormHooksTest extends EntityKernelTestBase {
     $command = $this->dialogCommand($response);
     $this->assertSame('openDialog', $command['command']);
     $this->assertSame('#drupal-modal', $command['selector']);
-    $this->assertSame('helfi-ai-dialog', $command['dialogOptions']['classes']['ui-dialog']);
+    $this->assertSame('helfi-dialog', $command['dialogOptions']['classes']['ui-dialog']);
     $this->assertStringContainsString('ai-title-suggestions', (string) $command['data']);
     $this->assertStringContainsString($node->getTitle(), (string) $command['data']);
     $this->assertStringContainsString('Helsingin asukaspysäköintitunnuksen hinta ja voimassaolo', (string) $command['data']);

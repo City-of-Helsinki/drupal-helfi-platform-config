@@ -44,6 +44,7 @@ class EntityNotificationsFieldTest extends KernelTestBase {
     'views_bulk_operations',
     'views_bulk_edit',
     'language',
+    'helfi_platform_config_update_test',
   ];
 
   /**

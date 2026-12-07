@@ -41,6 +41,60 @@ use Drupal\paragraphs\ParagraphInterface;
 use Drupal\user\Entity\User;
 
 /**
+ * Implements hook_schema().
+ *
+ * @phpstan-return array<string, mixed>
+ */
+function helfi_platform_config_schema(): array {
+  $schema = [];
+
+  $schema['helfi_entity_task'] = [
+    'description' => 'Tasks to do on entity translations.',
+    'fields' => [
+      'entity_type' => [
+        'type' => 'varchar_ascii',
+        'length' => 32,
+        'not null' => TRUE,
+        'description' => 'The entity type ID.',
+      ],
+      'entity_id' => [
+        'type' => 'varchar_ascii',
+        'length' => 128,
+        'not null' => TRUE,
+        'description' => 'The entity ID.',
+      ],
+      'langcode' => [
+        'type' => 'varchar_ascii',
+        'length' => 12,
+        'not null' => TRUE,
+        'description' => 'The translation language code.',
+      ],
+      'task' => [
+        'type' => 'varchar_ascii',
+        'length' => 64,
+        'not null' => TRUE,
+        'description' => 'The task ID, e.g. tone_check.',
+      ],
+      'status' => [
+        'type' => 'varchar_ascii',
+        'length' => 16,
+        'not null' => TRUE,
+        'description' => 'The task status: pending or done.',
+      ],
+      'updated' => [
+        'type' => 'int',
+        'not null' => TRUE,
+        'default' => 0,
+        'description' => 'Timestamp of the last status change.',
+      ],
+    ],
+    'primary key' => ['entity_type', 'entity_id', 'langcode', 'task'],
+  ];
+
+  return $schema;
+}
+
+/**
  * Implements hook_update_dependencies().
  */
 function helfi_platform_config_update_dependencies() : array {
@@ -1155,9 +1209,20 @@ function helfi_platform_config_update_11015(): void {
 }
 
 /**
- * UHF-13547: Install entity types that were never installed.
+ * UHF-13926: Create the helfi_entity_task table.
  */
 function helfi_platform_config_update_11016(): void {
+  $schema = \Drupal::database()->schema();
+
+  if (!$schema->tableExists('helfi_entity_task')) {
+    $schema->createTable('helfi_entity_task', helfi_platform_config_schema()['helfi_entity_task']);
+  }
+}
+
+/**
+ * UHF-13547: Install entity types that were never installed.
+ */
+function helfi_platform_config_update_11017(): void {
   $manager = \Drupal::entityDefinitionUpdateManager();
   $database_schema = \Drupal::database()->schema();
 
@@ -1210,7 +1275,7 @@ function helfi_platform_config_update_11016(): void {
 /**
  * UHF-13547: Remove config entity types that no longer exist.
  */
-function helfi_platform_config_update_11017(): void {
+function helfi_platform_config_update_11018(): void {
   $definitions = \Drupal::keyValue('entity.definitions.installed');
   $entity_type_manager = \Drupal::entityTypeManager();
 
@@ -1241,7 +1306,7 @@ function helfi_platform_config_update_11017(): void {
 /**
  * UHF-13547: Install external entity types and their new base fields.
  */
-function helfi_platform_config_update_11018(): void {
+function helfi_platform_config_update_11019(): void {
   $manager = \Drupal::entityDefinitionUpdateManager();
   $field_manager = \Drupal::service(EntityFieldManagerInterface::class);
 
@@ -1287,7 +1352,7 @@ function helfi_platform_config_update_11018(): void {
 /**
  * UHF-13547: Remove the schema versions of modules that are not installed.
  */
-function helfi_platform_config_update_11019(): void {
+function helfi_platform_config_update_11020(): void {
   // Uninstalling a module removes its schema version. Leftover versions of
   // removed modules make 'drush updatedb' warn about missing modules.
   $installed = \Drupal::config('core.extension')->get('module') ?? [];
@@ -1300,7 +1365,7 @@ function helfi_platform_config_update_11019(): void {
 /**
  * UHF-13547: Remove fields whose configuration was deleted directly.
  */
-function helfi_platform_config_update_11020(): void {
+function helfi_platform_config_update_11021(): void {
   $manager = \Drupal::entityDefinitionUpdateManager();
   $entity_type_manager = \Drupal::entityTypeManager();
   $repository = \Drupal::service(EntityLastInstalledSchemaRepositoryInterface::class);
@@ -1365,7 +1430,7 @@ function helfi_platform_config_update_11020(): void {
 /**
  * UHF-13547: Restore the missing schema data of fields.
  */
-function helfi_platform_config_update_11021(): void {
+function helfi_platform_config_update_11022(): void {
   $entity_type_manager = \Drupal::entityTypeManager();
   $repository = \Drupal::service(EntityLastInstalledSchemaRepositoryInterface::class);
   $schema_data = \Drupal::keyValue('entity.storage_schema.sql');
@@ -1432,7 +1497,7 @@ function helfi_platform_config_update_11021(): void {
 /**
  * UHF-13547: Apply field definition changes that don't affect stored data.
  */
-function helfi_platform_config_update_11022(): void {
+function helfi_platform_config_update_11023(): void {
   $manager = \Drupal::entityDefinitionUpdateManager();
   $entity_type_manager = \Drupal::entityTypeManager();
   $field_manager = \Drupal::service(EntityFieldManagerInterface::class);
@@ -1513,7 +1578,7 @@ function helfi_platform_config_update_11022(): void {
 /**
  * UHF-13547: Drop deleted field tables that are never purged.
  */
-function helfi_platform_config_update_11023(): void {
+function helfi_platform_config_update_11024(): void {
   $entity_type_manager = \Drupal::entityTypeManager();
   $database_schema = \Drupal::database()->schema();
 
@@ -1544,7 +1609,7 @@ function helfi_platform_config_update_11023(): void {
 /**
  * UHF-13547: Install the link_override field of translatable_menu_link_uri.
  */
-function helfi_platform_config_update_11024(): void {
+function helfi_platform_config_update_11025(): void {
   if (!\Drupal::moduleHandler()->moduleExists('translatable_menu_link_uri')) {
     return;
   }

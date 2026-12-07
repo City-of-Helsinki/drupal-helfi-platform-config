@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\helfi_ckeditor\Drush\Commands;
 
 use Drupal\Core\Database\Connection;
+use Drupal\Core\Database\Statement\FetchAs;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drush\Commands\AutowireTrait;
 use Drush\Style\DrushStyle;
@@ -61,7 +62,7 @@ final class EmptyPTagCommand extends Command {
     $io = new DrushStyle($input, $output);
 
     foreach ($this->getTables() as $table) {
-      $count = $this->cleanUpTable($io, $table['name'], $table['column']);
+      $count = $this->cleanUpTable($io, $table['name'], $table['column'], $table['keys']);
       $io->writeln(sprintf('%s: updated %d rows.', $table['name'], $count));
     }
 
@@ -71,8 +72,8 @@ final class EmptyPTagCommand extends Command {
   /**
    * Gets the long text field tables.
    *
-   * @return array<int, array{name: string, column: string}>
-   *   Returns the table name and the value column.
+   * @return array<int, array{name: string, column: string, keys: string[]}>
+   *   Returns the table name, the value column and the primary key columns.
    */
   private function getTables(): array {
     $tables = [];
@@ -92,9 +93,12 @@ final class EmptyPTagCommand extends Command {
       $column = $tableMapping->getFieldColumnName($definition, 'value');
       $dataTable = $tableMapping->getDedicatedDataTableName($definition);
 
+      // The keys are the primary keys of the dedicated field tables.
+      // @see \Drupal\Core\Entity\Sql\SqlContentEntityStorageSchema::getDedicatedTableSchema()
       $tables[$dataTable] = [
         'name' => $dataTable,
         'column' => $column,
+        'keys' => ['entity_id', 'deleted', 'delta', 'langcode'],
       ];
 
       if (!$storage->getEntityType()->isRevisionable()) {
@@ -105,6 +109,7 @@ final class EmptyPTagCommand extends Command {
       $tables[$revisionTable] = [
         'name' => $revisionTable,
         'column' => $column,
+        'keys' => ['entity_id', 'revision_id', 'deleted', 'delta', 'langcode'],
       ];
     }
 
@@ -114,17 +119,23 @@ final class EmptyPTagCommand extends Command {
   /**
    * Removes the empty p tags from a table in entity ID batches.
    *
+   * The matching rows are found with the REGEXP condition, which every core
+   * database driver supports, and the tags are removed in PHP, because there
+   * is no database agnostic way to replace by a regular expression in SQL.
+   *
    * @param \Drush\Style\DrushStyle $io
    *   The console style.
    * @param string $table
    *   The table name.
    * @param string $column
    *   The value column name.
+   * @param string[] $keys
+   *   The primary key columns of the table.
    *
    * @return int
    *   Returns the number of updated rows.
    */
-  private function cleanUpTable(DrushStyle $io, string $table, string $column): int {
+  private function cleanUpTable(DrushStyle $io, string $table, string $column, array $keys): int {
     $query = $this->connection->select($table, 't');
     $query->addExpression('MIN(entity_id)', 'min_id');
     $query->addExpression('MAX(entity_id)', 'max_id');
@@ -140,15 +151,41 @@ final class EmptyPTagCommand extends Command {
 
     $io->progressStart((int) ceil(($max - $min + 1) / self::BATCH_SIZE));
 
+    // Case-insensitive like the REGEXP condition: the SQLite and PostgreSQL
+    // drivers match case-insensitively, and so does MySQL with a _ci collation.
+    $pattern = '#' . self::EMPTY_P_TAG_PATTERN . '#iu';
+
     for ($start = $min; $start <= $max; $start += self::BATCH_SIZE) {
       $ids = [$start, $start + self::BATCH_SIZE - 1];
 
-      $update = $this->connection->update($table)
-        ->expression($column, "REGEXP_REPLACE($column, :pattern, '')", [':pattern' => self::EMPTY_P_TAG_PATTERN])
+      $rows = $this->connection->select($table, 't')
+        ->fields('t', [...$keys, $column])
         ->condition('entity_id', $ids, 'BETWEEN')
-        ->condition($column, self::EMPTY_P_TAG_PATTERN, 'REGEXP');
+        ->condition($column, self::EMPTY_P_TAG_PATTERN, 'REGEXP')
+        ->execute()
+        ->fetchAll(FetchAs::Associative);
 
-      $count += $update->execute();
+      $transaction = $this->connection->startTransaction();
+
+      foreach ($rows as $row) {
+        $value = preg_replace($pattern, '', $row[$column]);
+
+        // NULL means the value is not valid UTF-8: leave it unchanged.
+        if ($value === NULL || $value === $row[$column]) {
+          continue;
+        }
+
+        $update = $this->connection->update($table)
+          ->fields([$column => $value]);
+
+        foreach ($keys as $key) {
+          $update->condition($key, $row[$key]);
+        }
+        $count += $update->execute();
+      }
+
+      // Commit the batch.
+      unset($transaction);
 
       $io->progressAdvance();
     }

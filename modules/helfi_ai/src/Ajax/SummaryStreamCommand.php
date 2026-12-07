@@ -9,7 +9,7 @@ use Drupal\Core\Ajax\CommandInterface;
 /**
  * Starts streaming an AI summary into the summary widget.
  *
- * @see js/ai-summary-stream.js
+ * @see js/ai-summary.js
  */
 final class SummaryStreamCommand implements CommandInterface {
 

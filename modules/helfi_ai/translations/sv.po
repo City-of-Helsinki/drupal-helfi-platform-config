@@ -66,41 +66,93 @@ msgid "Generate a new AI summary. It will replace the previous summary."
 msgstr "Skapa en ny AI-sammanfattning. Den ersätter den tidigare sammanfattningen."
 
 msgctxt "Helfi AI"
-msgid "Check tone"
-msgstr "Kontrollera ton"
+msgid "Remove"
+msgstr "Ta bort"
 
 msgctxt "Helfi AI"
-msgid "Checking tone…"
-msgstr "Kontrollerar tonen…"
+msgid "Check tone"
+msgstr "Kontrollera ton"
 
 msgctxt "Helfi AI"
 msgid "Checking the tone of the content…"
 msgstr "Kontrollerar innehållets ton…"
 
 msgctxt "Helfi AI"
-msgid "Replace the content with an AI-generated version"
-msgstr "Ersätt innehållet med en AI-genererad version"
-
-msgctxt "Helfi AI"
 msgid "Cancel"
 msgstr "Avbryt"
 
 msgctxt "Helfi AI"
-msgid "Close"
-msgstr "Stäng"
-
-msgctxt "Helfi AI"
-msgid "Comparison"
-msgstr "Jämförelse"
-
-msgctxt "Helfi AI"
-msgid "Original content"
-msgstr "Ursprunglig innehåll"
-
-msgctxt "Helfi AI"
-msgid "Suggested content"
-msgstr "Föreslagen innehåll"
-
-msgctxt "Helfi AI"
 msgid "Differences"
 msgstr "Skillnader"
+
+msgctxt "Helfi AI"
+msgid "The tone check suggestions (1 suggestion on this page)"
+msgid_plural "The tone check suggestions (@count suggestions on this page)"
+msgstr[0] "Förslag på tonläge (1 förslag på den här sidan)"
+msgstr[1] "Förslag på tonläge (@count förslag på den här sidan)"
+
+msgctxt "Helfi AI"
+msgid "@number. suggestion"
+msgstr "@number. förslag"
+
+msgctxt "Helfi AI"
+msgid "Suggestion"
+msgstr "Förslag"
+
+msgctxt "Helfi AI"
+msgid "Original"
+msgstr "Original"
+
+msgctxt "Helfi AI"
+msgid "Accept suggestion"
+msgstr "Godkänn förslaget"
+
+msgctxt "Helfi AI"
+msgid "Reject suggestion"
+msgstr "Avvisa förslaget"
+
+msgctxt "Helfi AI"
+msgid "Suggestion accepted."
+msgstr "Förslaget godkändes."
+
+msgctxt "Helfi AI"
+msgid "Suggestion rejected."
+msgstr "Förslaget avvisades."
+
+msgctxt "Helfi AI"
+msgid "Revert the suggestion"
+msgstr "Återställ förslaget"
+
+msgctxt "Helfi AI"
+msgid "No tone suggestions for this text."
+msgstr "Inga förslag på tonläge för den här texten."
+
+msgctxt "Helfi AI"
+msgid "Accepted"
+msgstr "Godkänd"
+
+msgctxt "Helfi AI"
+msgid "Rejected"
+msgstr "Avvisad"
+
+msgctxt "Helfi AI"
+msgid "No changes"
+msgstr "Inga ändringar"
+
+msgctxt "Helfi AI"
+msgid "Edit suggestion"
+msgstr "Redigera förslaget"
+
+msgctxt "Helfi AI"
+msgid "Done editing"
+msgstr "Klar"
+
+msgctxt "Helfi AI"
+msgid "The tone check changed 1 text. Save the page to keep the change."
+msgid_plural "The tone check changed @count texts. Save the page to keep the changes."
+msgstr[0] "Tonlägeskontrollen ändrade 1 text. Spara sidan för att behålla ändringen."
+msgstr[1] "Tonlägeskontrollen ändrade @count texter. Spara sidan för att behålla ändringarna."
+
+msgctxt "Helfi AI"
+msgid "The tone check made no changes to the content."
+msgstr "Tonlägeskontrollen gjorde inga ändringar i innehållet."

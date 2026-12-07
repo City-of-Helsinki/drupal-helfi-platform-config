@@ -103,7 +103,13 @@ final class FormHooks {
 
     $dialogOptions = [
       'width' => '45rem',
-      'classes' => ['ui-dialog' => 'helfi-ai-dialog'],
+      'classes' => [
+        'ui-dialog' => 'helfi-dialog',
+        'ui-dialog-titlebar' => 'helfi-dialog__header',
+        'ui-dialog-title' => 'helfi-dialog__title',
+        'ui-dialog-titlebar-close' => 'helfi-dialog__close',
+        'ui-dialog-content' => 'helfi-dialog__body',
+      ],
     ];
 
     $entity = PreviewEntityBuilder::fromFormState($form, $form_state);

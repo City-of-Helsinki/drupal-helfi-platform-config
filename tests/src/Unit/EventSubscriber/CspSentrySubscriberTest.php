@@ -28,6 +28,7 @@ class CspSentrySubscriberTest extends CspEventSubscriberTestBase {
   public function testPolicyAlterWithSentryDsn(): void {
     putenv('SENTRY_DSN_PUBLIC=https://randomhash@sentry.test.example.com/123');
     $this->policy->fallbackAwareAppendIfEnabled('connect-src', ['https://sentry.test.example.com'])->shouldBeCalled();
+    $this->policy->fallbackAwareAppendIfEnabled('script-src', CspSentrySubscriber::SCRIPT_SRC)->shouldBeCalled();
     $this->eventSubscriber->policyAlter($this->event->reveal());
   }
 
@@ -40,6 +41,7 @@ class CspSentrySubscriberTest extends CspEventSubscriberTestBase {
     // Set a different SENTRY_DSN_PUBLIC environment variable.
     putenv('SENTRY_DSN_PUBLIC=http://anotherrandomhash@sentry.example.com/321');
     $this->policy->fallbackAwareAppendIfEnabled('connect-src', ['http://sentry.example.com'])->shouldBeCalled();
+    $this->policy->fallbackAwareAppendIfEnabled('script-src', CspSentrySubscriber::SCRIPT_SRC)->shouldBeCalled();
     $this->eventSubscriber->policyAlter($this->event->reveal());
   }
 
@@ -52,6 +54,7 @@ class CspSentrySubscriberTest extends CspEventSubscriberTestBase {
     // Unset the SENTRY_DSN_PUBLIC environment variable.
     putenv('SENTRY_DSN_PUBLIC');
     $this->policy->fallbackAwareAppendIfEnabled('connect-src', Argument::any())->shouldNotBeCalled();
+    $this->policy->fallbackAwareAppendIfEnabled('script-src', CspSentrySubscriber::SCRIPT_SRC)->shouldBeCalled();
     $this->eventSubscriber->policyAlter($this->event->reveal());
   }
 

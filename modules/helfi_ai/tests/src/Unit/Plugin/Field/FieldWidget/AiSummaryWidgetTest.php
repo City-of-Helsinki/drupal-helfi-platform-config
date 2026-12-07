@@ -129,9 +129,12 @@ class AiSummaryWidgetTest extends UnitTestCase {
     $this->assertArrayHasKey('generate', $wrapper);
     $this->assertSame('ai_summary_generate_ai_summary_0', $wrapper['generate']['#name']);
     $this->assertSame('Generate AI summary', (string) $wrapper['generate']['#value']);
-    $this->assertContains('helfi_ai/ai_summary_stream', $wrapper['generate']['#attached']['library']);
+    $this->assertContains('helfi_ai/ai_summary', $wrapper['generate']['#attached']['library']);
     $this->assertArrayNotHasKey('data-ai-summary-confirm', $wrapper['generate']['#attributes'] ?? []);
+    $this->assertContains('is-hidden', $wrapper['remove']['#attributes']['class'], 'Remove button is hidden without a summary.');
     $this->assertArrayHasKey('description', $wrapper);
+    $this->assertNotContains('is-hidden', $wrapper['description']['#attributes']['class'], 'Empty state description is visible without a summary.');
+    $this->assertContains('is-hidden', $wrapper['regenerate_description']['#attributes']['class'], 'Regenerate description is hidden without a summary.');
     $this->assertArrayNotHasKey('error', $wrapper);
   }
 
@@ -203,7 +206,10 @@ class AiSummaryWidgetTest extends UnitTestCase {
     $this->assertSame('<ul><li>Saved</li></ul>', $wrapper['summary']['value']['#default_value']);
     $this->assertSame('Regenerate AI summary', (string) $wrapper['generate']['#value']);
     $this->assertArrayHasKey('data-ai-summary-confirm', $wrapper['generate']['#attributes']);
-    $this->assertContains('helfi_ai/ai_summary_stream', $wrapper['generate']['#attached']['library']);
+    $this->assertContains('helfi_ai/ai_summary', $wrapper['generate']['#attached']['library']);
+    $this->assertNotContains('is-hidden', $wrapper['remove']['#attributes']['class'], 'Remove button is visible with a summary.');
+    $this->assertContains('is-hidden', $wrapper['description']['#attributes']['class'], 'Empty state description is hidden with a summary.');
+    $this->assertNotContains('is-hidden', $wrapper['regenerate_description']['#attributes']['class'], 'Regenerate description is visible with a summary.');
   }
 
   /**

@@ -81,4 +81,44 @@ class ConfigUpdaterCommandsTest extends UnitTestCase {
     $sut->update();
   }
 
+  /**
+   * Tests the order in which the modules are updated.
+   */
+  public function testUpdateOrder() : void {
+    $module = $this->prophesize(Extension::class);
+    $module->getPath()
+      ->willReturn(DRUPAL_ROOT . '/modules/contrib/helfi_platform_config');
+
+    $moduleHandler = $this->prophesize(ModuleHandlerInterface::class);
+    $moduleHandler->moduleExists(Argument::any())->willReturn(TRUE);
+    $moduleHandler->getModule('helfi_platform_config')->willReturn($module->reveal());
+
+    $updated = [];
+    $configUpdater = $this->prophesize(ConfigUpdaterInterface::class);
+    $configUpdater->update(Argument::cetera())
+      ->shouldBeCalledOnce()
+      ->will(function (array $args) use (&$updated) : void {
+        $updated = $args;
+      });
+
+    $sut = $this->getSut(
+      configUpdater: $configUpdater->reveal(),
+      moduleHandler: $moduleHandler->reveal(),
+    );
+    $sut->update();
+
+    // The main module is updated first, then helfi_base_content, which
+    // provides the shared field storages.
+    $this->assertSame('helfi_platform_config', $updated[0]);
+    $this->assertSame('helfi_base_content', $updated[1]);
+
+    // The rest of the submodules are updated in alphabetical order.
+    $rest = array_slice($updated, 2);
+    $this->assertNotContains('helfi_base_content', $rest);
+    $this->assertContains('helfi_node_page', $rest);
+    $sorted = $rest;
+    sort($sorted);
+    $this->assertSame($sorted, $rest);
+  }
+
 }
