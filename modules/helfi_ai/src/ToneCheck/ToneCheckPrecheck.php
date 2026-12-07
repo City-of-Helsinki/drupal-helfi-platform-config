@@ -6,11 +6,14 @@ namespace Drupal\helfi_ai\ToneCheck;
 
 use Drupal\Component\Datetime\TimeInterface;
 use Drupal\Component\Diff\Diff;
-use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Field\EntityReferenceFieldItemListInterface;
 use Drupal\Core\KeyValueStore\KeyValueExpirableFactoryInterface;
 use Drupal\Core\KeyValueStore\KeyValueStoreExpirableInterface;
+use Drupal\helfi_api_base\Environment\ActiveProjectRoles;
+use Drupal\helfi_api_base\Environment\EnvironmentEnum;
+use Drupal\helfi_api_base\Environment\EnvironmentResolverInterface;
+use Drupal\helfi_api_base\Environment\ProjectRoleEnum;
 use Drupal\helfi_platform_config\EntityTask\EntityTaskStorage;
 use Drupal\node\NodeInterface;
 
@@ -29,6 +32,16 @@ class ToneCheckPrecheck {
 
   private const string STALE_AFTER = '-1 year';
 
+  /**
+   * Environments where AI tone check is enabled.
+   *
+   * @todo UHF-13927 Remove when AI tone check is enabled in production.
+   */
+  private const array ENABLED_ENVIRONMENTS = [
+    EnvironmentEnum::Local,
+    EnvironmentEnum::Test,
+  ];
+
   private const array TEXT_FIELD_TYPES = [
     'string_long',
     'text',
@@ -45,10 +58,36 @@ class ToneCheckPrecheck {
 
   public function __construct(
     private readonly EntityTaskStorage $taskStorage,
-    private readonly ConfigFactoryInterface $configFactory,
     private readonly KeyValueExpirableFactoryInterface $keyValueExpirableFactory,
     private readonly TimeInterface $time,
+    private readonly ActiveProjectRoles $projectRoles,
+    private readonly EnvironmentResolverInterface $environmentResolver,
   ) {
+  }
+
+  /**
+   * Checks if AI tone check is enabled on a core site in the active environment.
+   *
+   * @return bool
+   *   TRUE if AI tone check is enabled.
+   *
+   * @todo UHF-13927 Remove the environment check when AI tone check is enabled in production.
+   *
+   * @see \Drupal\helfi_ai\Config\ToneCheckToolbarOverride::isEnabled()
+   */
+  public function isEnabled(): bool {
+    if (!$this->projectRoles->hasRole(ProjectRoleEnum::Core)) {
+      return FALSE;
+    }
+
+    try {
+      $environment = EnvironmentEnum::tryFrom($this->environmentResolver->getActiveEnvironmentName());
+
+      return in_array($environment, self::ENABLED_ENVIRONMENTS, TRUE);
+    }
+    catch (\InvalidArgumentException) {
+      return FALSE;
+    }
   }
 
   /**
@@ -62,7 +101,7 @@ class ToneCheckPrecheck {
    */
   public function applies(NodeInterface $node): bool {
     return in_array($node->bundle(), self::BUNDLES, TRUE)
-      && $this->configFactory->get('helfi_ai.settings')->get('enable_tone_check');
+      && $this->isEnabled();
   }
 
   /**
