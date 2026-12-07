@@ -253,9 +253,19 @@ export default class aiToneCheckUi extends Plugin {
 			}
 		}
 
-		const element = section.suggestion
-			? this._suggestionElement(index)
-			: this._statusElement(Drupal.t('No tone suggestions for this text.', {}, { context: 'Helfi AI' }));
+		let element;
+		if (section.suggestion) {
+			element = this._suggestionElement(index);
+		} else {
+			// Show the original text without the suggestion column.
+			element = this._comparisonElement();
+			element.querySelector('.ai-tone__column--suggestion').remove();
+			element.querySelector('[data-pane="comparison-original"]').innerHTML = section.original;
+			const message = document.createElement('span');
+			message.className = 'ai-tone__decision';
+			message.textContent = Drupal.t('There are no suggestions for improving the tone.', {}, { context: 'Helfi AI' });
+			element.querySelector('.helfi-dialog__actions').append(message);
+		}
 		container.replaceChildren(element);
 
 		// Focus the first action when the dialog has a single text.
