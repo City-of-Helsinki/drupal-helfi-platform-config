@@ -10,8 +10,18 @@ declare(strict_types=1);
 use Drupal\Component\Plugin\Exception\PluginNotFoundException;
 use Drupal\Component\Utility\Html;
 use Drupal\Component\Utility\UrlHelper;
+use Drupal\Core\Config\Entity\ConfigEntityTypeInterface;
 use Drupal\Core\Entity\ContentEntityInterface;
+use Drupal\Core\Entity\ContentEntityTypeInterface;
+use Drupal\Core\Entity\EntityFieldManagerInterface;
+use Drupal\Core\Entity\EntityLastInstalledSchemaRepositoryInterface;
 use Drupal\Core\Entity\EntityPublishedInterface;
+use Drupal\Core\Entity\FieldableEntityInterface;
+use Drupal\Core\Entity\EntityDefinitionUpdateManagerInterface;
+use Drupal\Core\Entity\Sql\DefaultTableMapping;
+use Drupal\Core\Entity\Sql\SqlContentEntityStorage;
+use Drupal\Core\Entity\Sql\SqlContentEntityStorageSchema;
+use Drupal\Core\Entity\Sql\SqlEntityStorageInterface;
 use Drupal\Core\Entity\TranslatableInterface;
 use Drupal\Core\Field\BaseFieldDefinition;
 use Drupal\Core\Field\FieldPurger;
@@ -20,6 +30,7 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\Utility\UpdateException;
 use Drupal\entity\BundleFieldDefinition;
 use Drupal\field\Entity\FieldStorageConfig;
+use Drupal\field\FieldStorageConfigInterface;
 use Drupal\helfi_api_base\Environment\ActiveProjectRoles;
 use Drupal\helfi_api_base\Environment\EnvironmentResolverInterface;
 use Drupal\helfi_api_base\Environment\Project;
@@ -1205,5 +1216,413 @@ function helfi_platform_config_update_11016(): void {
 
   if (!$schema->tableExists('helfi_entity_task')) {
     $schema->createTable('helfi_entity_task', helfi_platform_config_schema()['helfi_entity_task']);
+  }
+}
+
+/**
+ * UHF-13547: Install entity types that were never installed.
+ */
+function helfi_platform_config_update_11017(): void {
+  $manager = \Drupal::entityDefinitionUpdateManager();
+  $database_schema = \Drupal::database()->schema();
+
+  foreach (\Drupal::entityTypeManager()->getDefinitions() as $id => $entity_type) {
+    if ($manager->getEntityType($id)) {
+      continue;
+    }
+
+    // Config entity types have no storage schema, so installing them only
+    // stores their definition.
+    if ($entity_type instanceof ConfigEntityTypeInterface) {
+      $manager->installEntityType($entity_type);
+      continue;
+    }
+
+    // External entity types are installed by
+    // helfi_platform_config_update_11018().
+    if (!$entity_type instanceof ContentEntityTypeInterface || $entity_type->getProvider() === 'external_entities') {
+      continue;
+    }
+
+    // Some content entity types have tables without an installed definition.
+    // Core can't install an entity type with existing tables, so recreate
+    // the tables if they are empty. Tables with data need an update hook in
+    // the module that provides the entity type.
+    $storage = \Drupal::entityTypeManager()->getStorage($id);
+
+    if (!$storage instanceof SqlContentEntityStorage) {
+      continue;
+    }
+    $definitions = \Drupal::service(EntityFieldManagerInterface::class)->getFieldStorageDefinitions($id);
+    $tables = array_filter(
+      $storage->getTableMapping($definitions)->getTableNames(),
+      static fn (string $table): bool => $database_schema->tableExists($table),
+    );
+
+    foreach ($tables as $table) {
+      if (\Drupal::database()->select($table)->countQuery()->execute()->fetchField()) {
+        continue 2;
+      }
+    }
+
+    foreach ($tables as $table) {
+      $database_schema->dropTable($table);
+    }
+    $manager->installEntityType($entity_type);
+  }
+}
+
+/**
+ * UHF-13547: Remove config entity types that no longer exist.
+ */
+function helfi_platform_config_update_11018(): void {
+  $definitions = \Drupal::keyValue('entity.definitions.installed');
+  $entity_type_manager = \Drupal::entityTypeManager();
+
+  // For example, elasticsearch_connector 8.x removed its cluster and index
+  // config entity types. The classes are gone, so they cannot be uninstalled
+  // normally.
+  $names = \Drupal::database()->select('key_value')
+    ->fields('key_value', ['name'])
+    ->condition('collection', 'entity.definitions.installed')
+    ->condition('name', '%.entity_type', 'LIKE')
+    ->execute()
+    ->fetchCol();
+
+  foreach ($names as $name) {
+    $id = substr($name, 0, -strlen('.entity_type'));
+
+    if (
+      $entity_type_manager->hasDefinition($id) ||
+      !$definitions->get($name) instanceof ConfigEntityTypeInterface
+    ) {
+      continue;
+    }
+    $definitions->delete($name);
+    \Drupal::keyValue("config.entity.key_store.$id")->deleteAll();
+  }
+}
+
+/**
+ * UHF-13547: Install external entity types and their new base fields.
+ */
+function helfi_platform_config_update_11019(): void {
+  $manager = \Drupal::entityDefinitionUpdateManager();
+  $field_manager = \Drupal::service(EntityFieldManagerInterface::class);
+
+  foreach (\Drupal::entityTypeManager()->getDefinitions() as $entity_type_id => $entity_type) {
+    if (
+      !$entity_type instanceof ContentEntityTypeInterface ||
+      $entity_type->getProvider() !== 'external_entities'
+    ) {
+      continue;
+    }
+
+    // Some external entity types were never installed. They have no
+    // storage tables, so installing them only stores their definitions.
+    if (!$manager->getEntityType($entity_type_id)) {
+      $manager->installEntityType($entity_type);
+    }
+
+    // external_entities 3.x added the uid, status and langcode base fields.
+    foreach ($field_manager->getFieldStorageDefinitions($entity_type_id) as $field_name => $definition) {
+      // Content translation provides its own author and status fields only
+      // until the entity type's own fields are installed.
+      if ($definition->getProvider() === 'content_translation') {
+        continue;
+      }
+      if (!$manager->getFieldStorageDefinition($field_name, $entity_type_id)) {
+        $manager->installFieldStorageDefinition($field_name, $entity_type_id, $definition->getProvider(), $definition);
+      }
+    }
+    $field_manager->clearCachedFieldDefinitions();
+
+    // Uninstall the content translation fields that are no longer provided.
+    $definitions = $field_manager->getFieldStorageDefinitions($entity_type_id);
+    foreach (['content_translation_uid', 'content_translation_status'] as $field_name) {
+      $installed = $manager->getFieldStorageDefinition($field_name, $entity_type_id);
+
+      if ($installed && !isset($definitions[$field_name])) {
+        $manager->uninstallFieldStorageDefinition($installed);
+      }
+    }
+  }
+}
+
+/**
+ * UHF-13547: Remove the schema versions of modules that are not installed.
+ */
+function helfi_platform_config_update_11020(): void {
+  // Uninstalling a module removes its schema version. Leftover versions of
+  // removed modules make 'drush updatedb' warn about missing modules.
+  $installed = \Drupal::config('core.extension')->get('module') ?? [];
+  $schema = \Drupal::keyValue('system.schema');
+
+  $modules = array_diff(array_keys($schema->getAll()), array_keys($installed));
+  $schema->deleteMultiple($modules);
+}
+
+/**
+ * UHF-13547: Remove fields whose configuration was deleted directly.
+ */
+function helfi_platform_config_update_11021(): void {
+  $manager = \Drupal::entityDefinitionUpdateManager();
+  $entity_type_manager = \Drupal::entityTypeManager();
+  $repository = \Drupal::service(EntityLastInstalledSchemaRepositoryInterface::class);
+  $field_type_manager = \Drupal::service('plugin.manager.field.field_type');
+  $database = \Drupal::database();
+
+  // Some update and uninstall hooks deleted field storage configuration
+  // directly, which left the installed definitions and the field tables
+  // behind. For example, paragraph field_load_more and
+  // field_content_liftup_unit.
+  foreach ($entity_type_manager->getDefinitions() as $entity_type_id => $entity_type) {
+    if (
+      !$entity_type->entityClassImplements(FieldableEntityInterface::class) ||
+      !$manager->getEntityType($entity_type_id)
+    ) {
+      continue;
+    }
+    $storage = $entity_type_manager->getStorage($entity_type_id);
+
+    foreach ($repository->getLastInstalledFieldStorageDefinitions($entity_type_id) as $field_name => $definition) {
+      if (
+        !$definition instanceof FieldStorageConfigInterface ||
+        FieldStorageConfig::loadByName($entity_type_id, $field_name)
+      ) {
+        continue;
+      }
+
+      $table_mapping = $storage instanceof SqlEntityStorageInterface ? $storage->getTableMapping() : NULL;
+      $tables = [];
+
+      if ($table_mapping instanceof DefaultTableMapping) {
+        $tables[] = $table_mapping->getDedicatedDataTableName($definition);
+
+        if ($entity_type->isRevisionable()) {
+          $tables[] = $table_mapping->getDedicatedRevisionTableName($definition);
+        }
+        $tables = array_filter($tables, static fn (string $table): bool => $database->schema()->tableExists($table));
+      }
+
+      // The field type of a removed module can't be loaded, so core can't
+      // uninstall the field. Remove its tables and definition directly.
+      if (!$field_type_manager->hasDefinition($definition->getType())) {
+        foreach ($tables as $table) {
+          $database->schema()->dropTable($table);
+        }
+        $repository->deleteLastInstalledFieldStorageDefinition($definition);
+        \Drupal::keyValue('entity.storage_schema.sql')->delete("$entity_type_id.field_schema_data.$field_name");
+        continue;
+      }
+
+      // Delete the data first, so the tables are dropped instead of being
+      // renamed to deleted field tables that are never purged. The data
+      // cannot be used without the field configuration.
+      foreach ($tables as $table) {
+        $database->truncate($table)->execute();
+      }
+      $manager->uninstallFieldStorageDefinition($definition);
+    }
+  }
+}
+
+/**
+ * UHF-13547: Restore the missing schema data of fields.
+ */
+function helfi_platform_config_update_11022(): void {
+  $entity_type_manager = \Drupal::entityTypeManager();
+  $repository = \Drupal::service(EntityLastInstalledSchemaRepositoryInterface::class);
+  $schema_data = \Drupal::keyValue('entity.storage_schema.sql');
+  $database_schema = \Drupal::database()->schema();
+
+  // Core requires the schema data to update a field. It is missing when a
+  // field was added without the entity definition update manager, or when
+  // purging a deleted field with the same name deleted it.
+  foreach ($entity_type_manager->getDefinitions() as $entity_type_id => $entity_type) {
+    if (
+      !$entity_type->entityClassImplements(FieldableEntityInterface::class) ||
+      !$repository->getLastInstalledDefinition($entity_type_id)
+    ) {
+      continue;
+    }
+    $storage = $entity_type_manager->getStorage($entity_type_id);
+
+    if (!$storage instanceof SqlContentEntityStorage) {
+      continue;
+    }
+
+    // Core builds the schema in protected methods.
+    $storage_schema = \Closure::bind(fn () => $this->getStorageSchema(), $storage, SqlContentEntityStorage::class)();
+    $get_schema = \Closure::bind(
+      fn (FieldStorageDefinitionInterface $definition): array => $this->getSchemaFromStorageDefinition($definition),
+      $storage_schema,
+      SqlContentEntityStorageSchema::class,
+    );
+
+    foreach ($repository->getLastInstalledFieldStorageDefinitions($entity_type_id) as $field_name => $definition) {
+      $key = "$entity_type_id.field_schema_data.$field_name";
+
+      if ($definition->hasCustomStorage() || $schema_data->has($key)) {
+        continue;
+      }
+      $schema = $get_schema($definition);
+
+      // Only restore the schema data of tables and columns that exist.
+      // Leave out missing indexes, so updating the field adds them.
+      foreach ($schema as $table => $table_schema) {
+        if (!$database_schema->tableExists($table)) {
+          continue 2;
+        }
+
+        foreach (array_keys($table_schema['fields'] ?? []) as $column) {
+          if (!$database_schema->fieldExists($table, (string) $column)) {
+            continue 3;
+          }
+        }
+
+        foreach (['indexes', 'unique keys'] as $type) {
+          foreach (array_keys($table_schema[$type] ?? []) as $index) {
+            if (!$database_schema->indexExists($table, (string) $index)) {
+              unset($schema[$table][$type][$index]);
+            }
+          }
+        }
+      }
+      $schema_data->set($key, $schema);
+    }
+  }
+}
+
+/**
+ * UHF-13547: Apply field definition changes that don't affect stored data.
+ */
+function helfi_platform_config_update_11023(): void {
+  $manager = \Drupal::entityDefinitionUpdateManager();
+  $entity_type_manager = \Drupal::entityTypeManager();
+  $field_manager = \Drupal::service(EntityFieldManagerInterface::class);
+  $repository = \Drupal::service(EntityLastInstalledSchemaRepositoryInterface::class);
+  $schema_data = \Drupal::keyValue('entity.storage_schema.sql');
+  $database_schema = \Drupal::database()->schema();
+
+  foreach ($manager->getChangeList() as $entity_type_id => $changes) {
+    if (!$entity_type_manager->hasDefinition($entity_type_id)) {
+      continue;
+    }
+    $storage = $entity_type_manager->getStorage($entity_type_id);
+
+    if (!$storage instanceof SqlContentEntityStorage) {
+      continue;
+    }
+    $definitions = $field_manager->getFieldStorageDefinitions($entity_type_id);
+
+    foreach ($changes['field_storage_definitions'] ?? [] as $field_name => $change) {
+      $installed = $manager->getFieldStorageDefinition($field_name, $entity_type_id);
+
+      // Configurable fields whose installed definition is missing, although
+      // the field exists. If the tables exist, only store the definition.
+      // Otherwise the field can't store data, so install it.
+      if (
+        !$installed &&
+        $change === EntityDefinitionUpdateManagerInterface::DEFINITION_CREATED &&
+        ($definitions[$field_name] ?? NULL) instanceof FieldStorageConfigInterface
+      ) {
+        $definition = $definitions[$field_name];
+        $table_mapping = $storage->getTableMapping();
+
+        if (!$table_mapping instanceof DefaultTableMapping) {
+          continue;
+        }
+        $tables = [$table_mapping->getDedicatedDataTableName($definition)];
+
+        if ($storage->getEntityType()->isRevisionable()) {
+          $tables[] = $table_mapping->getDedicatedRevisionTableName($definition);
+        }
+        $existing = array_filter($tables, static fn (string $table): bool => $database_schema->tableExists($table));
+
+        if (count($existing) === count($tables) && $schema_data->has("$entity_type_id.field_schema_data.$field_name")) {
+          $repository->setLastInstalledFieldStorageDefinition($definition);
+        }
+        elseif (!$existing) {
+          $manager->installFieldStorageDefinition($field_name, $entity_type_id, $definition->getProvider(), $definition);
+        }
+        continue;
+      }
+
+      if (!$installed) {
+        continue;
+      }
+
+      // For example, a changed default value, or runtime flags stored when
+      // the field was saved during a configuration import.
+      if (
+        $change === EntityDefinitionUpdateManagerInterface::DEFINITION_UPDATED &&
+        isset($definitions[$field_name]) &&
+        !$storage->requiresFieldStorageSchemaChanges($definitions[$field_name], $installed)
+      ) {
+        $manager->updateFieldStorageDefinition($definitions[$field_name]);
+      }
+      // Base fields that were removed from the code. Fields with data are
+      // left for a separate update.
+      elseif (
+        $change === EntityDefinitionUpdateManagerInterface::DEFINITION_DELETED &&
+        !$installed instanceof FieldStorageConfigInterface &&
+        !$storage->countFieldData($installed, TRUE)
+      ) {
+        $manager->uninstallFieldStorageDefinition($installed);
+      }
+    }
+  }
+}
+
+/**
+ * UHF-13547: Drop deleted field tables that are never purged.
+ */
+function helfi_platform_config_update_11024(): void {
+  $entity_type_manager = \Drupal::entityTypeManager();
+  $database_schema = \Drupal::database()->schema();
+
+  // Field purging only processes the fields in the deleted fields
+  // repository. Deleted field tables of other fields stay forever, for
+  // example when a field was deleted and the repository entry was lost.
+  $keep = [];
+  foreach (\Drupal::service('entity_field.deleted_fields_repository')->getFieldStorageDefinitions() as $definition) {
+    $entity_type_id = $definition->getTargetEntityTypeId();
+    $storage = $entity_type_manager->hasDefinition($entity_type_id) ? $entity_type_manager->getStorage($entity_type_id) : NULL;
+    $table_mapping = $storage instanceof SqlEntityStorageInterface ? $storage->getTableMapping() : NULL;
+
+    // Don't drop anything if a pending purge can't be mapped to its tables.
+    if (!$table_mapping instanceof DefaultTableMapping) {
+      return;
+    }
+    $keep[] = $table_mapping->getDedicatedDataTableName($definition, TRUE);
+    $keep[] = $table_mapping->getDedicatedRevisionTableName($definition, TRUE);
+  }
+
+  foreach ($database_schema->findTables('field_deleted_%') as $table) {
+    if (!in_array($table, $keep, TRUE)) {
+      $database_schema->dropTable($table);
+    }
+  }
+}
+
+/**
+ * UHF-13547: Install the link_override field of translatable_menu_link_uri.
+ */
+function helfi_platform_config_update_11025(): void {
+  if (!\Drupal::moduleHandler()->moduleExists('translatable_menu_link_uri')) {
+    return;
+  }
+  $manager = \Drupal::entityDefinitionUpdateManager();
+
+  // The module is installed, but on some instances its field was not.
+  if ($manager->getFieldStorageDefinition('link_override', 'menu_link_content')) {
+    return;
+  }
+  $definition = \Drupal::service(EntityFieldManagerInterface::class)
+    ->getFieldStorageDefinitions('menu_link_content')['link_override'] ?? NULL;
+
+  if ($definition) {
+    $manager->installFieldStorageDefinition('link_override', 'menu_link_content', 'translatable_menu_link_uri', $definition);
   }
 }
