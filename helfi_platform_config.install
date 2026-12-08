@@ -1369,7 +1369,6 @@ function helfi_platform_config_update_11021(): void {
   $manager = \Drupal::entityDefinitionUpdateManager();
   $entity_type_manager = \Drupal::entityTypeManager();
   $repository = \Drupal::service(EntityLastInstalledSchemaRepositoryInterface::class);
-  $field_type_manager = \Drupal::service('plugin.manager.field.field_type');
   $database = \Drupal::database();
 
   // Some update and uninstall hooks deleted field storage configuration
@@ -1405,24 +1404,17 @@ function helfi_platform_config_update_11021(): void {
         $tables = array_filter($tables, static fn (string $table): bool => $database->schema()->tableExists($table));
       }
 
-      // The field type of a removed module can't be loaded, so core can't
-      // uninstall the field. Remove its tables and definition directly.
-      if (!$field_type_manager->hasDefinition($definition->getType())) {
-        foreach ($tables as $table) {
-          $database->schema()->dropTable($table);
-        }
-        $repository->deleteLastInstalledFieldStorageDefinition($definition);
-        \Drupal::keyValue('entity.storage_schema.sql')->delete("$entity_type_id.field_schema_data.$field_name");
-        continue;
-      }
-
-      // Delete the data first, so the tables are dropped instead of being
-      // renamed to deleted field tables that are never purged. The data
-      // cannot be used without the field configuration.
+      // Remove the tables and the definition directly. Core can't uninstall
+      // these fields: it can't load the field type of a removed module, and
+      // its data check queries the columns of the current field type, which
+      // the tables may not have. For example, address_line3 was never added
+      // to the tables of address fields whose configuration was already
+      // deleted. The data cannot be used without the field configuration.
       foreach ($tables as $table) {
-        $database->truncate($table)->execute();
+        $database->schema()->dropTable($table);
       }
-      $manager->uninstallFieldStorageDefinition($definition);
+      $repository->deleteLastInstalledFieldStorageDefinition($definition);
+      \Drupal::keyValue('entity.storage_schema.sql')->delete("$entity_type_id.field_schema_data.$field_name");
     }
   }
 }
