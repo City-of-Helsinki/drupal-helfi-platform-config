@@ -16,6 +16,7 @@ use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\helfi_ai\PreviewEntityBuilder;
 use Drupal\helfi_ai\Service\TextServicesGenerator;
+use Drupal\helfi_ai\ToneCheck\ToneCheckPrecheck;
 use Drupal\helfi_api_base\Environment\ActiveProjectRoles;
 use Drupal\helfi_api_base\Environment\ProjectRoleEnum;
 use Drupal\node\NodeInterface;
@@ -32,20 +33,8 @@ final class FormHooks {
     protected readonly ConfigFactoryInterface $configFactory,
     protected readonly TextServicesGenerator $generator,
     protected readonly ActiveProjectRoles $projectRoles,
+    protected readonly ToneCheckPrecheck $toneCheckPrecheck,
   ) {
-  }
-
-  /**
-   * Check if a feature is enabled.
-   *
-   * @param string $feature
-   *   The feature name as a string.
-   *
-   * @return bool
-   *   Returns true or false.
-   */
-  private function featureEnabled(string $feature): bool {
-    return (bool) $this->configFactory->get('helfi_ai.settings')->get($feature);
   }
 
   /**
@@ -199,7 +188,7 @@ final class FormHooks {
    */
   #[Hook('ckeditor5_plugin_info_alter')]
   public function ckeditor5PluginInfoAlter(array &$plugin_definitions): void {
-    if ($this->featureEnabled('enable_tone_check')) {
+    if ($this->toneCheckPrecheck->isEnabled()) {
       return;
     }
     // Remove the AI tone check plugin definition.
@@ -214,7 +203,7 @@ final class FormHooks {
    */
   #[Hook('editor_js_settings_alter')]
   public function editorJsSettingsAlter(array &$settings): void {
-    if ($this->featureEnabled('enable_tone_check')) {
+    if ($this->toneCheckPrecheck->isEnabled() && $this->currentUser->hasPermission('use helfi ai tone check')) {
       return;
     }
 

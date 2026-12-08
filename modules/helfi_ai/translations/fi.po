@@ -130,8 +130,8 @@ msgid "Revert the suggestion"
 msgstr "Palauta ehdotus"
 
 msgctxt "Helfi AI"
-msgid "No tone suggestions for this text."
-msgstr "Tekstille ei ole äänensävyehdotuksia."
+msgid "There are no suggestions for improving the tone."
+msgstr "Äänensävyyn ei ole parannusehdotuksia."
 
 msgctxt "Helfi AI"
 msgid "Accepted"

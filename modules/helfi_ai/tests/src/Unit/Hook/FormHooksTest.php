@@ -13,6 +13,7 @@ use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\helfi_ai\Hook\FormHooks;
 use Drupal\helfi_ai\Service\TextServicesGenerator;
+use Drupal\helfi_ai\ToneCheck\ToneCheckPrecheck;
 use Drupal\helfi_api_base\Environment\ActiveProjectRoles;
 use Drupal\helfi_api_base\Environment\EnvironmentResolverInterface;
 use Drupal\helfi_api_base\Environment\Project;
@@ -22,6 +23,7 @@ use Drupal\node\NodeInterface;
 use Drupal\Tests\UnitTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\TestWith;
 
 /**
  * Tests the node form alter gating logic for the title suggestion button.
@@ -39,6 +41,8 @@ class FormHooksTest extends UnitTestCase {
    *   The configured seo_title_bundles value.
    * @param bool $toneCheckEnabled
    *   Whether the AI tone check feature is enabled.
+   * @param bool $toneCheckPermission
+   *   Whether the current user holds the tone check permission.
    * @param bool $core
    *   Whether the project has the core role.
    *
@@ -49,16 +53,20 @@ class FormHooksTest extends UnitTestCase {
     bool $hasPermission,
     array $bundles,
     bool $toneCheckEnabled = TRUE,
+    bool $toneCheckPermission = TRUE,
     bool $core = TRUE,
   ): FormHooks {
     $account = $this->prophesize(AccountInterface::class);
     $account->hasPermission('use helfi ai title suggestion')->willReturn($hasPermission);
+    $account->hasPermission('use helfi ai tone check')->willReturn($toneCheckPermission);
 
     $config = $this->prophesize(ImmutableConfig::class);
-    $config->get('enable_tone_check')->willReturn($toneCheckEnabled);
     $config->get('seo_title_bundles')->willReturn($bundles);
     $configFactory = $this->prophesize(ConfigFactoryInterface::class);
     $configFactory->get('helfi_ai.settings')->willReturn($config->reveal());
+
+    $toneCheckPrecheck = $this->prophesize(ToneCheckPrecheck::class);
+    $toneCheckPrecheck->isEnabled()->willReturn($toneCheckEnabled);
 
     $environmentResolver = $this->prophesize(EnvironmentResolverInterface::class);
     $environmentResolver->getActiveProject()->willReturn(new Project(
@@ -72,6 +80,7 @@ class FormHooksTest extends UnitTestCase {
       $configFactory->reveal(),
       $this->createMock(TextServicesGenerator::class),
       new ActiveProjectRoles($environmentResolver->reveal()),
+      $toneCheckPrecheck->reveal(),
     );
   }
 
@@ -198,6 +207,37 @@ class FormHooksTest extends UnitTestCase {
     ];
     $this->createHooks(TRUE, [], toneCheckEnabled: FALSE)->editorJsSettingsAlter($jsSettings);
     $this->assertSame(['bold', 'italic'], $jsSettings['editor']['formats']['full_html']['editorSettings']['toolbar']['items']);
+  }
+
+  /**
+   * The tone check button is shown only when enabled and permitted.
+   *
+   * @param bool $enabled
+   *   Whether the AI tone check feature is enabled.
+   * @param bool $permission
+   *   Whether the current user holds the tone check permission.
+   * @param string[] $expected
+   *   The expected toolbar items.
+   */
+  #[TestWith([TRUE, TRUE, ['bold', 'aiToneCheck', 'italic']], 'enabled with permission')]
+  #[TestWith([FALSE, TRUE, ['bold', 'italic']], 'disabled')]
+  #[TestWith([TRUE, FALSE, ['bold', 'italic']], 'no permission')]
+  public function testToneButtonVisibility(bool $enabled, bool $permission, array $expected): void {
+    $jsSettings = [
+      'editor' => [
+        'formats' => [
+          'full_html' => [
+            'editorSettings' => [
+              'toolbar' => [
+                'items' => ['bold', 'aiToneCheck', 'italic'],
+              ],
+            ],
+          ],
+        ],
+      ],
+    ];
+    $this->createHooks(TRUE, [], toneCheckEnabled: $enabled, toneCheckPermission: $permission)->editorJsSettingsAlter($jsSettings);
+    $this->assertSame($expected, $jsSettings['editor']['formats']['full_html']['editorSettings']['toolbar']['items'], 'Toolbar items match the tone check access.');
   }
 
 }

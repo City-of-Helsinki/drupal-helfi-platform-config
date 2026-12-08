@@ -9,6 +9,10 @@ use Drupal\Core\Config\ConfigFactoryOverrideInterface;
 use Drupal\Core\Config\StorableConfigBase;
 use Drupal\Core\Config\StorageInterface;
 use Drupal\Core\Session\AccountProxyInterface;
+use Drupal\helfi_api_base\Environment\ActiveProjectRoles;
+use Drupal\helfi_api_base\Environment\EnvironmentEnum;
+use Drupal\helfi_api_base\Environment\EnvironmentResolverInterface;
+use Drupal\helfi_api_base\Environment\ProjectRoleEnum;
 
 /**
  * Add the AI tone check button to editor toolbars.
@@ -24,6 +28,16 @@ final class ToneCheckToolbarOverride implements ConfigFactoryOverrideInterface {
   ];
 
   /**
+   * Environments where AI tone check is enabled.
+   *
+   * @todo UHF-13927 Remove when AI tone check is enabled in production.
+   */
+  private const array ENABLED_ENVIRONMENTS = [
+    EnvironmentEnum::Local,
+    EnvironmentEnum::Test,
+  ];
+
+  /**
    * A state for the tone check feature.
    */
   private ?bool $toneCheckEnabled = NULL;
@@ -31,6 +45,8 @@ final class ToneCheckToolbarOverride implements ConfigFactoryOverrideInterface {
   public function __construct(
     private readonly StorageInterface $configStorage,
     private readonly AccountProxyInterface $currentUser,
+    private readonly ActiveProjectRoles $projectRoles,
+    private readonly EnvironmentResolverInterface $environmentResolver,
   ) {
   }
 
@@ -71,12 +87,35 @@ final class ToneCheckToolbarOverride implements ConfigFactoryOverrideInterface {
    */
   private function toneCheckEnabled() : bool {
     if ($this->toneCheckEnabled === NULL) {
-      $isEnabled = (bool) ($this->configStorage->read('helfi_ai.settings')['enable_tone_check'] ?? FALSE);
-      $hasPermission = $this->currentUser->hasPermission('use helfi ai tone check');
-
-      $this->toneCheckEnabled = $isEnabled && $hasPermission;
+      $this->toneCheckEnabled = $this->currentUser->hasPermission('use helfi ai tone check')
+        && $this->isEnabled();
     }
     return $this->toneCheckEnabled;
+  }
+
+  /**
+   * Checks if AI tone check is enabled for the active site and environment.
+   *
+   * @return bool
+   *   TRUE if AI tone check is enabled.
+   *
+   * @todo UHF-13927 Remove the environment check when AI tone check is enabled in production.
+   *
+   * @see \Drupal\helfi_ai\ToneCheck\ToneCheckPrecheck::isEnabled()
+   */
+  private function isEnabled(): bool {
+    if (!$this->projectRoles->hasRole(ProjectRoleEnum::Core)) {
+      return FALSE;
+    }
+
+    try {
+      $environment = EnvironmentEnum::tryFrom($this->environmentResolver->getActiveEnvironmentName());
+
+      return in_array($environment, self::ENABLED_ENVIRONMENTS, TRUE);
+    }
+    catch (\InvalidArgumentException) {
+      return FALSE;
+    }
   }
 
   /**
@@ -110,12 +149,7 @@ final class ToneCheckToolbarOverride implements ConfigFactoryOverrideInterface {
    * {@inheritdoc}
    */
   public function getCacheableMetadata($name) : CacheableMetadata {
-    $metadata = new CacheableMetadata();
-
-    if (in_array($name, self::EDITORS, TRUE)) {
-      $metadata->addCacheTags(['config:helfi_ai.settings']);
-    }
-    return $metadata;
+    return new CacheableMetadata();
   }
 
   /**

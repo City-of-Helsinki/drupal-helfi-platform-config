@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Drupal\helfi_ai\ToneCheck;
 
 use Drupal\Core\Cache\RefinableCacheableDependencyInterface;
-use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
@@ -22,7 +21,6 @@ class ToneCheckNotificationProvider implements EntityNotificationProviderInterfa
 
   public function __construct(
     private readonly ToneCheckPrecheck $precheck,
-    private readonly ConfigFactoryInterface $configFactory,
     private readonly AccountInterface $currentUser,
   ) {
   }
@@ -31,7 +29,6 @@ class ToneCheckNotificationProvider implements EntityNotificationProviderInterfa
    * {@inheritdoc}
    */
   public function getNotifications(ContentEntityInterface $entity, RefinableCacheableDependencyInterface $cacheability): array {
-    $cacheability->addCacheableDependency($this->configFactory->get('helfi_ai.settings'));
     $cacheability->addCacheContexts(['user.permissions']);
 
     if (!$entity instanceof NodeInterface) {
