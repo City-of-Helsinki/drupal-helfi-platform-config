@@ -122,10 +122,10 @@ class RemoteAssetTest extends UnitTestCase {
 
     $sut = $this->sut();
     $this->assertNull($sut->getContent(), 'No content is returned.');
-    $this->assertSame(1, $this->handler->count(), 'No request is made before the response.');
+    $this->assertCount(1, $this->handler, 'No request is made before the response.');
 
     $sut->destruct();
-    $this->assertSame(0, $this->handler->count(), 'A request is made after the response.');
+    $this->assertCount(0, $this->handler, 'A request is made after the response.');
     $this->assertSame(['content' => self::css(self::FILE_URL), 'etag' => self::ETAG, 'last_checked' => self::REQUEST_TIME], $this->stored, 'The contents are stored without comments.');
     $this->assertFalse($this->handler->getLastRequest()->hasHeader('If-None-Match'), 'The request is not conditional.');
   }
@@ -140,7 +140,7 @@ class RemoteAssetTest extends UnitTestCase {
     $sut = $this->sut();
     $this->assertSame(self::css(self::FILE_URL), $sut->getContent(), 'The stored contents are returned.');
     $sut->destruct();
-    $this->assertSame(1, $this->handler->count(), 'No request is made.');
+    $this->assertCount(1, $this->handler, 'No request is made.');
   }
 
   /**
@@ -163,7 +163,7 @@ class RemoteAssetTest extends UnitTestCase {
     $this->assertNull($sut->getContent(), 'No content is returned.');
     $this->assertNull($sut->getPreloadUrl(), 'No file URL is returned.');
     $sut->destruct();
-    $this->assertSame(1, $this->handler->count(), 'No request is made.');
+    $this->assertCount(1, $this->handler, 'No request is made.');
   }
 
   /**
@@ -251,7 +251,7 @@ class RemoteAssetTest extends UnitTestCase {
     $sut->getContent();
     $sut->destruct();
 
-    $this->assertSame($expected ? 0 : 1, $this->handler->count(), $expected ? 'A request is made.' : 'No request is made.');
+    $this->assertCount($expected ? 0 : 1, $this->handler, $expected ? 'A request is made.' : 'No request is made.');
   }
 
   /**
