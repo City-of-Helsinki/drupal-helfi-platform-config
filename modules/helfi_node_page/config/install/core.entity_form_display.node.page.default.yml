@@ -6,6 +6,7 @@ dependencies:
     - field.field.node.page.field_content
     - field.field.node.page.field_has_hero
     - field.field.node.page.field_hero
+    - field.field.node.page.field_hide_updated_date
     - field.field.node.page.field_lead_in
     - field.field.node.page.field_liftup_image
     - field.field.node.page.field_lower_content
@@ -84,6 +85,13 @@ content:
       counter_total: 200
       rows: 3
       placeholder: ''
+    third_party_settings: {  }
+  field_hide_updated_date:
+    type: boolean_checkbox
+    weight: 5
+    region: content
+    settings:
+      display_label: true
     third_party_settings: {  }
   field_liftup_image:
     type: media_library_widget

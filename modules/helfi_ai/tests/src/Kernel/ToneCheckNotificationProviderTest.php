@@ -7,9 +7,12 @@ namespace Drupal\Tests\helfi_ai\Kernel;
 use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\helfi_ai\ToneCheck\ToneCheckNotificationProvider;
 use Drupal\helfi_ai\ToneCheck\ToneCheckPrecheck;
+use Drupal\helfi_api_base\Environment\EnvironmentEnum;
+use Drupal\helfi_api_base\Environment\Project;
 use Drupal\KernelTests\Core\Entity\EntityKernelTestBase;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
+use Drupal\Tests\helfi_api_base\Traits\EnvironmentResolverTrait;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -22,6 +25,8 @@ use PHPUnit\Framework\Attributes\TestWith;
 #[CoversClass(ToneCheckNotificationProvider::class)]
 #[RunTestsInSeparateProcesses]
 class ToneCheckNotificationProviderTest extends EntityKernelTestBase {
+
+  use EnvironmentResolverTrait;
 
   /**
    * {@inheritdoc}
@@ -56,7 +61,6 @@ class ToneCheckNotificationProviderTest extends EntityKernelTestBase {
     $this->installSchema('node', ['node_access']);
     $this->installSchema('helfi_platform_config', ['helfi_entity_task']);
     $this->installConfig(['system', 'helfi_ai']);
-    $this->config('helfi_ai.settings')->set('enable_tone_check', TRUE)->save();
 
     NodeType::create(['type' => 'page', 'name' => 'Page'])->save();
   }
@@ -75,6 +79,7 @@ class ToneCheckNotificationProviderTest extends EntityKernelTestBase {
    *   The notifications, their cacheability and the page.
    */
   private function getNotifications(array $permissions, bool $pending = TRUE, bool $enabled = TRUE): array {
+    $this->setActiveProject(Project::ASUMINEN, $enabled ? EnvironmentEnum::Test : EnvironmentEnum::Prod);
     $this->drupalSetUpCurrentUser(permissions: $permissions);
     $node = Node::create(['type' => 'page', 'title' => 'Page']);
 
@@ -82,7 +87,6 @@ class ToneCheckNotificationProviderTest extends EntityKernelTestBase {
       $this->container->get(ToneCheckPrecheck::class)->registerEditorSave($node);
     }
     $node->save();
-    $this->config('helfi_ai.settings')->set('enable_tone_check', $enabled)->save();
 
     $cacheability = new CacheableMetadata();
     $notifications = $this->container->get(ToneCheckNotificationProvider::class)->getNotifications($node, $cacheability);
@@ -100,7 +104,6 @@ class ToneCheckNotificationProviderTest extends EntityKernelTestBase {
     $this->assertSame('entity.node.edit_form', $notifications[0]->url->getRouteName());
     $this->assertSame(['helfi_ai' => 'tone_check'], $notifications[0]->url->getOption('query'));
     $this->assertContains('helfi_entity_task:node:' . $node->id(), $cacheability->getCacheTags());
-    $this->assertContains('config:helfi_ai.settings', $cacheability->getCacheTags());
     $this->assertContains('user.permissions', $cacheability->getCacheContexts());
   }
 

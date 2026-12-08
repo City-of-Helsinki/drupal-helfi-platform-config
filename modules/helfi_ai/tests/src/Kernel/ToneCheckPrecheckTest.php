@@ -9,10 +9,13 @@ use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\helfi_ai\Hook\ToneCheckHooks;
 use Drupal\helfi_ai\ToneCheck\ToneCheckPrecheck;
+use Drupal\helfi_api_base\Environment\EnvironmentEnum;
+use Drupal\helfi_api_base\Environment\Project;
 use Drupal\KernelTests\Core\Entity\EntityKernelTestBase;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
 use Drupal\node\NodeInterface;
+use Drupal\Tests\helfi_api_base\Traits\EnvironmentResolverTrait;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -25,6 +28,8 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 #[CoversClass(ToneCheckHooks::class)]
 #[RunTestsInSeparateProcesses]
 class ToneCheckPrecheckTest extends EntityKernelTestBase {
+
+  use EnvironmentResolverTrait;
 
   /**
    * {@inheritdoc}
@@ -51,11 +56,11 @@ class ToneCheckPrecheckTest extends EntityKernelTestBase {
   protected function setUp(): void {
     parent::setUp();
 
+    $this->setActiveProject(Project::ASUMINEN, EnvironmentEnum::Test);
     $this->installEntitySchema('node');
     $this->installSchema('node', ['node_access']);
     $this->installSchema('helfi_platform_config', ['helfi_entity_task']);
     $this->installConfig(['system', 'helfi_ai']);
-    $this->config('helfi_ai.settings')->set('enable_tone_check', TRUE)->save();
 
     NodeType::create(['type' => 'page', 'name' => 'Page'])->save();
     FieldStorageConfig::create([
@@ -166,19 +171,24 @@ class ToneCheckPrecheckTest extends EntityKernelTestBase {
     $this->editorSave($old, $this->words('word', 10));
     $this->assertTrue($this->precheck->isPending($old));
 
-    $this->config('helfi_ai.settings')->set('enable_tone_check', FALSE)->save();
-    $disabled = Node::create(['type' => 'page', 'title' => 'Disabled']);
-    $this->precheck->registerEditorSave($disabled);
-    $disabled->save();
-    $this->config('helfi_ai.settings')->set('enable_tone_check', TRUE)->save();
-    $this->assertFalse($this->precheck->isPending($disabled));
-
     $this->assertSame(7, $this->precheck->getChangedCharacters('kissa koira', 'kissa hevonen'));
     $this->assertSame('a  b', $this->precheck->extractText(Node::create([
       'type' => 'page',
       'title' => 'Text',
       'field_lead_in' => '<p>a</p><p>b</p>',
     ])));
+  }
+
+  /**
+   * Editor saves are not flagged in production.
+   */
+  public function testDisabledInProduction(): void {
+    $this->setActiveProject(Project::ASUMINEN, EnvironmentEnum::Prod);
+    $node = Node::create(['type' => 'page', 'title' => 'Disabled']);
+    $this->precheck->registerEditorSave($node);
+    $node->save();
+
+    $this->assertFalse($this->precheck->isPending($node));
   }
 
 }
