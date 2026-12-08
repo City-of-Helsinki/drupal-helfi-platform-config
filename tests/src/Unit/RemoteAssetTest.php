@@ -126,7 +126,12 @@ class RemoteAssetTest extends UnitTestCase {
 
     $sut->destruct();
     $this->assertCount(0, $this->handler, 'A request is made after the response.');
-    $this->assertSame(['content' => self::css(self::FILE_URL), 'etag' => self::ETAG, 'last_checked' => self::REQUEST_TIME], $this->stored, 'The contents are stored without comments.');
+    $expected = [
+      'content' => self::css(self::FILE_URL),
+      'etag' => self::ETAG,
+      'last_checked' => self::REQUEST_TIME,
+    ];
+    $this->assertSame($expected, $this->stored, 'The contents are stored without comments.');
     $this->assertFalse($this->handler->getLastRequest()->hasHeader('If-None-Match'), 'The request is not conditional.');
   }
 
@@ -176,11 +181,16 @@ class RemoteAssetTest extends UnitTestCase {
     $this->invalidator->invalidateTags(Argument::any())->shouldNotBeCalled();
 
     $this->assertSame(self::css(self::FILE_URL), $this->sut()->refresh(), 'The previous contents are returned.');
-    $this->assertSame(['content' => self::css(self::FILE_URL), 'etag' => self::ETAG, 'last_checked' => self::REQUEST_TIME], $this->stored, 'The previous contents are stored with a new check time.');
+    $expected = [
+      'content' => self::css(self::FILE_URL),
+      'etag' => self::ETAG,
+      'last_checked' => self::REQUEST_TIME,
+    ];
+    $this->assertSame($expected, $this->stored, 'The previous contents are stored with a new check time.');
   }
 
   /**
-   * Sends the stored ETag and keeps the contents when the stylesheet is unchanged.
+   * Keeps the contents when the stylesheet is not modified.
    */
   public function testKeepsContentWhenNotModified(): void {
     $this->stored = ['content' => self::css(self::FILE_URL), 'etag' => self::ETAG, 'last_checked' => 0];
@@ -189,7 +199,12 @@ class RemoteAssetTest extends UnitTestCase {
 
     $this->assertSame(self::css(self::FILE_URL), $this->sut()->refresh(), 'The stored contents are returned.');
     $this->assertSame(self::ETAG, $this->handler->getLastRequest()->getHeaderLine('If-None-Match'), 'The stored ETag is sent.');
-    $this->assertSame(['content' => self::css(self::FILE_URL), 'etag' => self::ETAG, 'last_checked' => self::REQUEST_TIME], $this->stored, 'The contents are stored with a new check time.');
+    $expected = [
+      'content' => self::css(self::FILE_URL),
+      'etag' => self::ETAG,
+      'last_checked' => self::REQUEST_TIME,
+    ];
+    $this->assertSame($expected, $this->stored, 'The contents are stored with a new check time.');
   }
 
   /**
@@ -263,10 +278,38 @@ class RemoteAssetTest extends UnitTestCase {
   public static function outdatedProvider(): array {
     return [
       'nothing stored' => [NULL, TRUE],
-      'failed fetch retried' => [['content' => NULL, 'etag' => NULL, 'last_checked' => self::REQUEST_TIME - 3601], TRUE],
-      'failed fetch recent' => [['content' => NULL, 'etag' => NULL, 'last_checked' => self::REQUEST_TIME - 1800], FALSE],
-      'outdated' => [['content' => self::css(self::FILE_URL), 'etag' => self::ETAG, 'last_checked' => self::REQUEST_TIME - 3601], TRUE],
-      'fresh' => [['content' => self::css(self::FILE_URL), 'etag' => self::ETAG, 'last_checked' => self::REQUEST_TIME - 1800], FALSE],
+      'failed fetch retried' => [
+        [
+          'content' => NULL,
+          'etag' => NULL,
+          'last_checked' => self::REQUEST_TIME - 3601,
+        ],
+        TRUE,
+      ],
+      'failed fetch recent' => [
+        [
+          'content' => NULL,
+          'etag' => NULL,
+          'last_checked' => self::REQUEST_TIME - 1800,
+        ],
+        FALSE,
+      ],
+      'outdated' => [
+        [
+          'content' => self::css(self::FILE_URL),
+          'etag' => self::ETAG,
+          'last_checked' => self::REQUEST_TIME - 3601,
+        ],
+        TRUE,
+      ],
+      'fresh' => [
+        [
+          'content' => self::css(self::FILE_URL),
+          'etag' => self::ETAG,
+          'last_checked' => self::REQUEST_TIME - 1800,
+        ],
+        FALSE,
+      ],
     ];
   }
 
@@ -283,7 +326,12 @@ class RemoteAssetTest extends UnitTestCase {
     $this->assertSame(self::css(self::FILE_URL), $sut->getContent(), 'The stored contents are returned.');
     $sut->destruct();
 
-    $this->assertSame(['content' => self::css(self::NEW_FILE_URL), 'etag' => self::NEW_ETAG, 'last_checked' => self::REQUEST_TIME], $this->stored, 'The changed contents and ETag are stored.');
+    $expected = [
+      'content' => self::css(self::NEW_FILE_URL),
+      'etag' => self::NEW_ETAG,
+      'last_checked' => self::REQUEST_TIME,
+    ];
+    $this->assertSame($expected, $this->stored, 'The changed contents and ETag are stored.');
   }
 
   /**
