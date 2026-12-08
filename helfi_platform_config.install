@@ -1369,7 +1369,6 @@ function helfi_platform_config_update_11021(): void {
   $manager = \Drupal::entityDefinitionUpdateManager();
   $entity_type_manager = \Drupal::entityTypeManager();
   $repository = \Drupal::service(EntityLastInstalledSchemaRepositoryInterface::class);
-  $field_type_manager = \Drupal::service('plugin.manager.field.field_type');
   $database = \Drupal::database();
 
   // Some update and uninstall hooks deleted field storage configuration
@@ -1405,24 +1404,17 @@ function helfi_platform_config_update_11021(): void {
         $tables = array_filter($tables, static fn (string $table): bool => $database->schema()->tableExists($table));
       }
 
-      // The field type of a removed module can't be loaded, so core can't
-      // uninstall the field. Remove its tables and definition directly.
-      if (!$field_type_manager->hasDefinition($definition->getType())) {
-        foreach ($tables as $table) {
-          $database->schema()->dropTable($table);
-        }
-        $repository->deleteLastInstalledFieldStorageDefinition($definition);
-        \Drupal::keyValue('entity.storage_schema.sql')->delete("$entity_type_id.field_schema_data.$field_name");
-        continue;
-      }
-
-      // Delete the data first, so the tables are dropped instead of being
-      // renamed to deleted field tables that are never purged. The data
-      // cannot be used without the field configuration.
+      // Remove the tables and the definition directly. Core can't uninstall
+      // these fields: it can't load the field type of a removed module, and
+      // its data check queries the columns of the current field type, which
+      // the tables may not have. For example, address_line3 was never added
+      // to the tables of address fields whose configuration was already
+      // deleted. The data cannot be used without the field configuration.
       foreach ($tables as $table) {
-        $database->truncate($table)->execute();
+        $database->schema()->dropTable($table);
       }
-      $manager->uninstallFieldStorageDefinition($definition);
+      $repository->deleteLastInstalledFieldStorageDefinition($definition);
+      \Drupal::keyValue('entity.storage_schema.sql')->delete("$entity_type_id.field_schema_data.$field_name");
     }
   }
 }
@@ -1625,4 +1617,29 @@ function helfi_platform_config_update_11025(): void {
   if ($definition) {
     $manager->installFieldStorageDefinition('link_override', 'menu_link_content', 'translatable_menu_link_uri', $definition);
   }
+}
+
+/**
+ * UHF-13547: Remove fields that no longer exist from the bundle field map.
+ */
+function helfi_platform_config_update_11026(): void {
+  // helfi_platform_config_update_11021() removed fields directly, which left
+  // them in the bundle field map, and so did deleting field configuration
+  // directly. Remove the fields that no longer exist from the map.
+  $entity_type_manager = \Drupal::entityTypeManager();
+  $field_manager = \Drupal::service(EntityFieldManagerInterface::class);
+  $field_manager->clearCachedFieldDefinitions();
+  $bundle_field_map = \Drupal::keyValue('entity.definitions.bundle_field_map');
+
+  foreach ($bundle_field_map->getAll() as $entity_type_id => $fields) {
+    if (!$entity_type_manager->hasDefinition($entity_type_id)) {
+      continue;
+    }
+    $existing = array_intersect_key($fields, $field_manager->getFieldStorageDefinitions($entity_type_id));
+
+    if (count($existing) !== count($fields)) {
+      $bundle_field_map->set($entity_type_id, $existing);
+    }
+  }
+  $field_manager->clearCachedFieldDefinitions();
 }
