@@ -1417,25 +1417,6 @@ function helfi_platform_config_update_11021(): void {
       \Drupal::keyValue('entity.storage_schema.sql')->delete("$entity_type_id.field_schema_data.$field_name");
     }
   }
-
-  // Removing the fields directly leaves them in the bundle field map, and so
-  // did deleting the field configuration directly. Remove the fields that no
-  // longer exist from the map.
-  $field_manager = \Drupal::service(EntityFieldManagerInterface::class);
-  $field_manager->clearCachedFieldDefinitions();
-  $bundle_field_map = \Drupal::keyValue('entity.definitions.bundle_field_map');
-
-  foreach ($bundle_field_map->getAll() as $entity_type_id => $fields) {
-    if (!$entity_type_manager->hasDefinition($entity_type_id)) {
-      continue;
-    }
-    $existing = array_intersect_key($fields, $field_manager->getFieldStorageDefinitions($entity_type_id));
-
-    if (count($existing) !== count($fields)) {
-      $bundle_field_map->set($entity_type_id, $existing);
-    }
-  }
-  $field_manager->clearCachedFieldDefinitions();
 }
 
 /**
@@ -1636,4 +1617,29 @@ function helfi_platform_config_update_11025(): void {
   if ($definition) {
     $manager->installFieldStorageDefinition('link_override', 'menu_link_content', 'translatable_menu_link_uri', $definition);
   }
+}
+
+/**
+ * UHF-13547: Remove fields that no longer exist from the bundle field map.
+ */
+function helfi_platform_config_update_11026(): void {
+  // helfi_platform_config_update_11021() removed fields directly, which left
+  // them in the bundle field map, and so did deleting field configuration
+  // directly. Remove the fields that no longer exist from the map.
+  $entity_type_manager = \Drupal::entityTypeManager();
+  $field_manager = \Drupal::service(EntityFieldManagerInterface::class);
+  $field_manager->clearCachedFieldDefinitions();
+  $bundle_field_map = \Drupal::keyValue('entity.definitions.bundle_field_map');
+
+  foreach ($bundle_field_map->getAll() as $entity_type_id => $fields) {
+    if (!$entity_type_manager->hasDefinition($entity_type_id)) {
+      continue;
+    }
+    $existing = array_intersect_key($fields, $field_manager->getFieldStorageDefinitions($entity_type_id));
+
+    if (count($existing) !== count($fields)) {
+      $bundle_field_map->set($entity_type_id, $existing);
+    }
+  }
+  $field_manager->clearCachedFieldDefinitions();
 }
