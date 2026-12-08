@@ -21,7 +21,7 @@ final class RemoteAsset implements DestructableInterface {
   public const string CSS_URL = 'https://hds.hel.fi/fonts/fonts.css';
   public const string CACHE_TAG = 'helfi_platform_config:remote_asset';
   private const string STATE_KEY = 'helfi_platform_config.remote_asset';
-  private const int REFRESH_INTERVAL = 86400;
+  private const int REFRESH_INTERVAL = 3600;
   private const int TIMEOUT = 5;
 
   /**
@@ -46,13 +46,18 @@ final class RemoteAsset implements DestructableInterface {
    */
   public function getContent(): ?string {
     $stored = $this->state->get(self::STATE_KEY);
+    $content = $stored['content'] ?? NULL;
 
-    if ($stored === NULL) {
+    $lastChecked = $stored['last_checked'] ?? 0;
+    $nextCheck = $lastChecked + self::REFRESH_INTERVAL;
+    $now = $this->time->getRequestTime();
+
+    // Mark outdated content to be refreshed once the page is sent.
+    if ($now > $nextCheck) {
       $this->fetchOnDestruct = TRUE;
-      return NULL;
     }
 
-    return $stored['content'] ?? NULL;
+    return $content;
   }
 
   /**
@@ -66,23 +71,17 @@ final class RemoteAsset implements DestructableInterface {
   }
 
   /**
-   * Refresh the asset content when it is outdated.
+   * Mark the stored content as outdated.
    */
-  public function refreshIfOutdated(): void {
+  public function markOutdated(): void {
     $stored = $this->state->get(self::STATE_KEY);
 
-    if (empty($stored['content'])) {
-      $this->refresh();
+    if ($stored === NULL) {
       return;
     }
 
-    $lastChecked = $stored['last_checked'] ?? 0;
-    $nextCheck = $lastChecked + self::REFRESH_INTERVAL;
-    $now = $this->time->getRequestTime();
-
-    if ($now > $nextCheck) {
-      $this->refresh();
-    }
+    $stored['last_checked'] = 0;
+    $this->state->set(self::STATE_KEY, $stored);
   }
 
   /**
@@ -106,23 +105,35 @@ final class RemoteAsset implements DestructableInterface {
   public function refresh(): ?string {
     $stored = $this->state->get(self::STATE_KEY) ?? [];
     $content = $stored['content'] ?? NULL;
+    $etag = $stored['etag'] ?? NULL;
+
+    // Get the stylesheet only when it's changed.
+    $headers = [];
+    if ($content && $etag) {
+      $headers['If-None-Match'] = $etag;
+    }
 
     try {
-      $css = (string) $this->httpClient
-        ->request('GET', self::CSS_URL, [
-          'timeout' => self::TIMEOUT,
-          'connect_timeout' => self::TIMEOUT,
-        ])
-        ->getBody();
+      $response = $this->httpClient->request('GET', self::CSS_URL, [
+        'headers' => $headers,
+        'timeout' => self::TIMEOUT,
+        'connect_timeout' => self::TIMEOUT,
+      ]);
 
-      $fetched = $this->sanitize($css);
+      if ($response->getStatusCode() !== 304) {
+        $fetched = $this->sanitize((string) $response->getBody());
 
-      if ($fetched === NULL) {
-        $this->logger->error('Required content not found in @url.', ['@url' => self::CSS_URL]);
-      }
-      elseif ($fetched !== $content) {
-        $content = $fetched;
-        $this->cacheTagsInvalidator->invalidateTags([self::CACHE_TAG]);
+        if ($fetched === NULL) {
+          $this->logger->error('Required content not found in @url.', ['@url' => self::CSS_URL]);
+        }
+        else {
+          $etag = $response->getHeaderLine('ETag') ?: NULL;
+
+          if ($fetched !== $content) {
+            $content = $fetched;
+            $this->cacheTagsInvalidator->invalidateTags([self::CACHE_TAG]);
+          }
+        }
       }
     }
     catch (GuzzleException $e) {
@@ -135,6 +146,7 @@ final class RemoteAsset implements DestructableInterface {
     // Keep the previous content when the fetch fails.
     $this->state->set(self::STATE_KEY, [
       'content' => $content,
+      'etag' => $etag,
       'last_checked' => $this->time->getRequestTime(),
     ]);
 

@@ -34,6 +34,8 @@ class RemoteAssetTest extends UnitTestCase {
   private const string STATE_KEY = 'helfi_platform_config.remote_asset';
   private const string FILE_URL = 'https://www.test.hel.ninja/abc123/def456.woff2';
   private const string NEW_FILE_URL = 'https://www.test.hel.ninja/abc123/ghi789.woff2';
+  private const string ETAG = '"v1"';
+  private const string NEW_ETAG = '"v2"';
 
   /**
    * The stored state value.
@@ -107,8 +109,8 @@ class RemoteAssetTest extends UnitTestCase {
   /**
    * Build a stylesheet response with a comment and the given file URL.
    */
-  private function stylesheet(string $fileUrl): Response {
-    return new Response(200, ['Content-Type' => 'text/css'], "/* Example. */\n" . self::css($fileUrl));
+  private function stylesheet(string $fileUrl, string $etag = self::ETAG): Response {
+    return new Response(200, ['Content-Type' => 'text/css', 'ETag' => $etag], "/* Example. */\n" . self::css($fileUrl));
   }
 
   /**
@@ -124,14 +126,15 @@ class RemoteAssetTest extends UnitTestCase {
 
     $sut->destruct();
     $this->assertSame(0, $this->handler->count(), 'A request is made after the response.');
-    $this->assertSame(['content' => self::css(self::FILE_URL), 'last_checked' => self::REQUEST_TIME], $this->stored, 'The contents are stored without comments.');
+    $this->assertSame(['content' => self::css(self::FILE_URL), 'etag' => self::ETAG, 'last_checked' => self::REQUEST_TIME], $this->stored, 'The contents are stored without comments.');
+    $this->assertFalse($this->handler->getLastRequest()->hasHeader('If-None-Match'), 'The request is not conditional.');
   }
 
   /**
-   * Returns the stored contents without fetching.
+   * Returns fresh stored contents without fetching.
    */
   public function testReturnsStoredContentWithoutFetching(): void {
-    $this->stored = ['content' => self::css(self::FILE_URL), 'last_checked' => 0];
+    $this->stored = ['content' => self::css(self::FILE_URL), 'last_checked' => self::REQUEST_TIME];
     $this->handler->append($this->stylesheet(self::NEW_FILE_URL));
 
     $sut = $this->sut();
@@ -150,7 +153,7 @@ class RemoteAssetTest extends UnitTestCase {
   }
 
   /**
-   * Does not fetch again on page requests after a failed fetch.
+   * Does not fetch again right after a failed fetch.
    */
   public function testDoesNotRefetchAfterFailedFetch(): void {
     $this->stored = ['content' => NULL, 'last_checked' => self::REQUEST_TIME];
@@ -167,13 +170,26 @@ class RemoteAssetTest extends UnitTestCase {
    * Keeps the previous contents when the fetch fails.
    */
   public function testKeepsPreviousContentWhenFetchFails(): void {
-    $this->stored = ['content' => self::css(self::FILE_URL), 'last_checked' => 0];
+    $this->stored = ['content' => self::css(self::FILE_URL), 'etag' => self::ETAG, 'last_checked' => 0];
     $this->handler->append(new Response(500));
     $this->logger->error(Argument::cetera())->shouldBeCalledOnce();
     $this->invalidator->invalidateTags(Argument::any())->shouldNotBeCalled();
 
     $this->assertSame(self::css(self::FILE_URL), $this->sut()->refresh(), 'The previous contents are returned.');
-    $this->assertSame(['content' => self::css(self::FILE_URL), 'last_checked' => self::REQUEST_TIME], $this->stored, 'The previous contents are stored with a new check time.');
+    $this->assertSame(['content' => self::css(self::FILE_URL), 'etag' => self::ETAG, 'last_checked' => self::REQUEST_TIME], $this->stored, 'The previous contents are stored with a new check time.');
+  }
+
+  /**
+   * Sends the stored ETag and keeps the contents when the stylesheet is unchanged.
+   */
+  public function testKeepsContentWhenNotModified(): void {
+    $this->stored = ['content' => self::css(self::FILE_URL), 'etag' => self::ETAG, 'last_checked' => 0];
+    $this->handler->append(new Response(304));
+    $this->invalidator->invalidateTags(Argument::any())->shouldNotBeCalled();
+
+    $this->assertSame(self::css(self::FILE_URL), $this->sut()->refresh(), 'The stored contents are returned.');
+    $this->assertSame(self::ETAG, $this->handler->getLastRequest()->getHeaderLine('If-None-Match'), 'The stored ETag is sent.');
+    $this->assertSame(['content' => self::css(self::FILE_URL), 'etag' => self::ETAG, 'last_checked' => self::REQUEST_TIME], $this->stored, 'The contents are stored with a new check time.');
   }
 
   /**
@@ -210,7 +226,7 @@ class RemoteAssetTest extends UnitTestCase {
    */
   public function testInvalidatesCacheOnlyWhenContentChanges(): void {
     $this->stored = ['content' => self::css(self::FILE_URL), 'last_checked' => 0];
-    $this->handler->append($this->stylesheet(self::FILE_URL), $this->stylesheet(self::NEW_FILE_URL));
+    $this->handler->append($this->stylesheet(self::FILE_URL), $this->stylesheet(self::NEW_FILE_URL, self::NEW_ETAG));
     $this->invalidator->invalidateTags([RemoteAsset::CACHE_TAG])->shouldBeCalledOnce();
 
     $sut = $this->sut();
@@ -219,36 +235,64 @@ class RemoteAssetTest extends UnitTestCase {
   }
 
   /**
-   * Refreshes on cron only when the contents are outdated or missing.
+   * Fetches after the response only when the contents are missing or outdated.
    *
    * @param array<string, mixed>|null $stored
    *   The stored state value.
    * @param bool $expected
    *   Whether a request is expected.
    */
-  #[DataProvider('refreshIfOutdatedProvider')]
-  public function testRefreshesOnlyWhenOutdated(?array $stored, bool $expected): void {
+  #[DataProvider('outdatedProvider')]
+  public function testFetchesOnlyWhenOutdated(?array $stored, bool $expected): void {
     $this->stored = $stored;
     $this->handler->append($this->stylesheet(self::FILE_URL));
 
-    $this->sut()->refreshIfOutdated();
+    $sut = $this->sut();
+    $sut->getContent();
+    $sut->destruct();
 
     $this->assertSame($expected ? 0 : 1, $this->handler->count(), $expected ? 'A request is made.' : 'No request is made.');
   }
 
   /**
-   * Provides stored values for the cron refresh.
+   * Provides stored values for the outdated check.
    *
    * @return array<string, array{array<string, mixed>|null, bool}>
    *   The test cases.
    */
-  public static function refreshIfOutdatedProvider(): array {
+  public static function outdatedProvider(): array {
     return [
       'nothing stored' => [NULL, TRUE],
-      'missing content' => [['content' => NULL, 'last_checked' => self::REQUEST_TIME], TRUE],
-      'outdated' => [['content' => self::css(self::FILE_URL), 'last_checked' => self::REQUEST_TIME - 86401], TRUE],
-      'fresh' => [['content' => self::css(self::FILE_URL), 'last_checked' => self::REQUEST_TIME - 3600], FALSE],
+      'failed fetch retried' => [['content' => NULL, 'etag' => NULL, 'last_checked' => self::REQUEST_TIME - 3601], TRUE],
+      'failed fetch recent' => [['content' => NULL, 'etag' => NULL, 'last_checked' => self::REQUEST_TIME - 1800], FALSE],
+      'outdated' => [['content' => self::css(self::FILE_URL), 'etag' => self::ETAG, 'last_checked' => self::REQUEST_TIME - 3601], TRUE],
+      'fresh' => [['content' => self::css(self::FILE_URL), 'etag' => self::ETAG, 'last_checked' => self::REQUEST_TIME - 1800], FALSE],
     ];
+  }
+
+  /**
+   * Fetches after the next response when the contents are marked outdated.
+   */
+  public function testFetchesAfterMarkedOutdated(): void {
+    $this->stored = ['content' => self::css(self::FILE_URL), 'etag' => self::ETAG, 'last_checked' => self::REQUEST_TIME];
+    $this->handler->append($this->stylesheet(self::NEW_FILE_URL, self::NEW_ETAG));
+    $this->invalidator->invalidateTags([RemoteAsset::CACHE_TAG])->shouldBeCalledOnce();
+
+    $sut = $this->sut();
+    $sut->markOutdated();
+    $this->assertSame(self::css(self::FILE_URL), $sut->getContent(), 'The stored contents are returned.');
+    $sut->destruct();
+
+    $this->assertSame(['content' => self::css(self::NEW_FILE_URL), 'etag' => self::NEW_ETAG, 'last_checked' => self::REQUEST_TIME], $this->stored, 'The changed contents and ETag are stored.');
+  }
+
+  /**
+   * Keeps nothing stored when marked outdated without contents.
+   */
+  public function testMarkOutdatedWithoutContent(): void {
+    $this->sut()->markOutdated();
+
+    $this->assertNull($this->stored, 'Nothing is stored.');
   }
 
 }

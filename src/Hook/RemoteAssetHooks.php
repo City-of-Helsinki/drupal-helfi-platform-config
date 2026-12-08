@@ -63,11 +63,11 @@ final readonly class RemoteAssetHooks {
   }
 
   /**
-   * Implements hook_cron().
+   * Implements hook_cache_flush().
    */
-  #[Hook('cron')]
-  public function cron(): void {
-    $this->remoteAsset->refreshIfOutdated();
+  #[Hook('cache_flush')]
+  public function cacheFlush(): void {
+    $this->remoteAsset->markOutdated();
   }
 
 }
