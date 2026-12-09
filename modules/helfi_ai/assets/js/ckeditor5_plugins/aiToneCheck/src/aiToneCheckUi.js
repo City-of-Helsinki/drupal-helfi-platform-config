@@ -149,7 +149,7 @@ export default class aiToneCheckUi extends Plugin {
 		const controller = new AbortController();
 		this._controller = controller;
 		this._element = document.createElement('div');
-		this._element.innerHTML = '<div class="ai-tone"><div class="ai-tone__section"></div></div>';
+		this._element.innerHTML = '<div class="helfi-dialog__layout ai-tone"><div class="ai-tone__section"></div></div>';
 
 		// Stop the running checks when the dialog closes.
 		this._element.addEventListener(
@@ -167,11 +167,11 @@ export default class aiToneCheckUi extends Plugin {
 		// List the texts when there is more than one.
 		if (editors.length > 1) {
 			const nav = document.createElement('nav');
-			nav.className = 'ai-tone__sections';
+			nav.className = 'helfi-dialog__nav';
 			editors.forEach((_editor, index) => {
 				const link = document.createElement('button');
 				link.type = 'button';
-				link.className = 'ai-tone__section-link';
+				link.className = 'helfi-dialog__nav-link';
 				link.autofocus = index === 0;
 				link.innerHTML = `<span>${Drupal.t('@number. suggestion', { '@number': index + 1 }, { context: 'Helfi AI' })}</span>`;
 				link.addEventListener('click', () => this._selectSection(index));
@@ -213,8 +213,8 @@ export default class aiToneCheckUi extends Plugin {
 		const section = this._sections[index];
 		this._activeSection = index;
 
-		root.querySelectorAll('.ai-tone__section-link').forEach((link, i) => {
-			link.classList.toggle('ai-tone__section-link--active', i === index);
+		root.querySelectorAll('.helfi-dialog__nav-link').forEach((link, i) => {
+			link.classList.toggle('helfi-dialog__nav-link--active', i === index);
 		});
 
 		if (section.suggestion === undefined) {
@@ -308,7 +308,7 @@ export default class aiToneCheckUi extends Plugin {
 			unchanged: Drupal.t('No changes', {}, { context: 'Helfi AI' }),
 		};
 
-		const link = this._element.querySelectorAll('.ai-tone__section-link')[index];
+		const link = this._element.querySelectorAll('.helfi-dialog__nav-link')[index];
 		link?.querySelector('.ai-tone__section-status')?.remove();
 		if (!icons[state] || !link) {
 			return;
@@ -326,12 +326,12 @@ export default class aiToneCheckUi extends Plugin {
 		const element = document.createElement('div');
 		element.className = 'ai-tone__suggestion';
 		element.innerHTML = `
-			<div class="ai-tone__comparison">
-				<div class="ai-tone__column ai-tone__column--suggestion">
+			<div class="helfi-dialog__columns">
+				<div class="helfi-dialog__column helfi-dialog__column--highlight">
 					<h3 class="helfi-dialog__heading">${Drupal.t('Suggestion', {}, { context: 'Helfi AI' })}</h3>
 					<div class="ai-tone__pane ck-content" data-pane="comparison-suggestion"></div>
 				</div>
-				<div class="ai-tone__column">
+				<div class="helfi-dialog__column">
 					<h3 class="helfi-dialog__heading">${Drupal.t('Original', {}, { context: 'Helfi AI' })}</h3>
 					<div class="ai-tone__pane ck-content" data-pane="comparison-original"></div>
 				</div>
