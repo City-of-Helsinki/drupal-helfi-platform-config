@@ -19,7 +19,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 /**
  * Finds content that is similar to an entity.
  */
-final class SimilarContentFinder {
+final class SimilarContentFinder implements SimilarContentFinderInterface {
 
   use DocumentKeyTrait;
 
@@ -52,20 +52,7 @@ final class SimilarContentFinder {
   }
 
   /**
-   * Finds documents that have chunks similar to the entity's chunks.
-   *
-   * @param \Drupal\Core\Entity\ContentEntityInterface $entity
-   *   The entity to compare.
-   * @param \Drupal\helfi_search\EmbeddingModel $model
-   *   The model the chunks were embedded with.
-   * @param int $size
-   *   Maximum number of documents to return.
-   *
-   * @return \Drupal\helfi_search\SimilarContent\SimilarDocument[]
-   *   The similar documents, most similar first.
-   *
-   * @throws \Elastic\Elasticsearch\Exception\ElasticsearchException
-   * @throws \Elastic\Transport\Exception\TransportException
+   * {@inheritdoc}
    */
   public function findSimilar(ContentEntityInterface $entity, EmbeddingModel $model = EmbeddingModel::DEFAULT, int $size = self::SIZE): array {
     $query = $this->database->select(self::CHUNK_TABLE, 'c')
@@ -117,7 +104,16 @@ final class SimilarContentFinder {
       'body' => [
         'knn' => $knn,
         'size' => $size,
-        '_source' => ['label', 'url', 'instance', 'markdown'],
+        '_source' => [
+          'label',
+          'url',
+          'instance',
+          'markdown',
+          'entity_type',
+          'entity_bundle',
+          'published_at',
+          'changed',
+        ],
       ],
     ]);
     assert($response instanceof Elasticsearch);
@@ -126,6 +122,20 @@ final class SimilarContentFinder {
       SimilarDocument::fromHit(...),
       array_values($response->asArray()['hits']['hits'] ?? []),
     );
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getMarkdown(ContentEntityInterface $entity): ?string {
+    $query = $this->database->select(self::DOCUMENT_TABLE, 'd')
+      ->fields('d', ['markdown']);
+
+    $markdown = self::keyCondition($query, $entity)
+      ->execute()
+      ->fetchField();
+
+    return is_string($markdown) ? $markdown : NULL;
   }
 
 }
