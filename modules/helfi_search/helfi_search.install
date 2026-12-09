@@ -628,5 +628,4 @@ function helfi_search_update_11029(): void {
     ->setLabel('Changed');
   $index->addField($field);
   $index->save();
-  $index->reindex();
 }
