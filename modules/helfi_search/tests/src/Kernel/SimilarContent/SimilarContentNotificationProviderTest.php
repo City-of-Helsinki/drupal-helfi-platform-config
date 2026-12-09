@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\helfi_search\Kernel\SimilarContent;
 
+use Drupal\Component\Serialization\Json;
 use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Database\Connection;
 use Drupal\Core\Session\AccountInterface;
@@ -85,6 +86,7 @@ class SimilarContentNotificationProviderTest extends KernelTestBase {
     $attributes = $url->getOption('attributes');
     $this->assertContains('use-ajax', $attributes['class']);
     $this->assertSame('modal', $attributes['data-dialog-type']);
+    $this->assertSame('helfi-dialog', Json::decode($attributes['data-dialog-options'])['classes']['ui-dialog']);
     $this->assertContains('user.permissions', $cacheability->getCacheContexts());
   }
 

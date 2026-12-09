@@ -13,7 +13,7 @@ use Drupal\Core\Url;
 use Drupal\Core\Utility\Error;
 use Drupal\helfi_platform_config\EntityNotifications\EntityNotification;
 use Drupal\helfi_platform_config\EntityNotifications\EntityNotificationProviderInterface;
-use Drupal\helfi_search\SimilarContent\SimilarContentFinder;
+use Drupal\helfi_search\SimilarContent\SimilarContentFinderInterface;
 use Elastic\Elasticsearch\Exception\ElasticsearchException;
 use Elastic\Transport\Exception\TransportException;
 use Psr\Log\LoggerInterface;
@@ -33,7 +33,7 @@ final class SimilarContentNotificationProvider implements EntityNotificationProv
   private const int MAX_AGE = 300;
 
   public function __construct(
-    private readonly SimilarContentFinder $finder,
+    private readonly SimilarContentFinderInterface $finder,
     #[Autowire(service: 'logger.channel.helfi_search')]
     private readonly LoggerInterface $logger,
     #[Autowire(service: 'current_user')]
@@ -84,7 +84,16 @@ final class SimilarContentNotificationProvider implements EntityNotificationProv
           'attributes' => [
             'class' => ['use-ajax'],
             'data-dialog-type' => 'modal',
-            'data-dialog-options' => Json::encode(['width' => '90%']),
+            'data-dialog-options' => Json::encode([
+              'width' => '90%',
+              'classes' => [
+                'ui-dialog' => 'helfi-dialog',
+                'ui-dialog-titlebar' => 'helfi-dialog__header',
+                'ui-dialog-title' => 'helfi-dialog__title',
+                'ui-dialog-titlebar-close' => 'helfi-dialog__close',
+                'ui-dialog-content' => 'helfi-dialog__body',
+              ],
+            ]),
           ],
         ]),
       ),
