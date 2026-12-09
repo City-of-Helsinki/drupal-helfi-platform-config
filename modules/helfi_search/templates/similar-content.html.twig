@@ -15,9 +15,9 @@
 {# Render the card heading, instance, page title and metadata. #}
 {% macro header(heading, item, modifier) %}
   <div class="similar-content__header{{ modifier ? ' similar-content__header--' ~ modifier }}">
-    <p class="helfi-dialog__heading similar-content__eyebrow">{{ heading }}</p>
+    <p class="helfi-dialog__heading">{{ heading }}</p>
     {% if item.instance %}
-      <p class="similar-content__instance">{{ 'Instance: @instance'|t({'@instance': item.instance}, {'context': 'Helfi search'}) }}</p>
+      <p>{{ 'Instance: @instance'|t({'@instance': item.instance}, {'context': 'Helfi search'}) }}</p>
     {% endif %}
   </div>
   <h3 class="similar-content__title" title="{{ item.label }}">{{ item.label }}</h3>
