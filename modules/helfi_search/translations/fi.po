@@ -39,3 +39,59 @@ msgstr "Matalan relevanssin raja-arvo"
 
 msgid "Every result gets a score between 0 and 1. When the best result of a search scores below this value, the search is reported as low relevancy."
 msgstr "Jokainen hakutulos saa pistemäärän väliltä 0–1. Jos haun paras tulos jää tämän arvon alle, haku raportoidaan matalan relevanssin hakuna."
+
+msgctxt "Dashboard"
+msgid "1 page with similar content"
+msgid_plural "@count pages with similar content"
+msgstr[0] "1 samankaltanen sisältö"
+msgstr[1] "@count samankaltaista sisältöä"
+
+msgctxt "Helfi search"
+msgid "Similar content (1 result)"
+msgid_plural "Similar content (@count results)"
+msgstr[0] "Samankaltaisia sisältöjä (1 osuma)"
+msgstr[1] "Samankaltaisia sisältöjä (@count osumaa)"
+
+msgctxt "Helfi search"
+msgid "Hit #@number"
+msgstr "@number. osuma"
+
+msgctxt "Helfi search"
+msgid "Current page"
+msgstr "Nykyinen sivu"
+
+msgctxt "Helfi search"
+msgid "Comparison page"
+msgstr "Vertailusivu"
+
+msgctxt "Helfi search"
+msgid "Instance: @instance"
+msgstr "Instanssi: @instance"
+
+msgctxt "Helfi search"
+msgid "published @date"
+msgstr "julkaistu @date"
+
+msgctxt "Helfi search"
+msgid "updated @date"
+msgstr "päivitetty @date"
+
+msgctxt "Helfi search"
+msgid "Go to edit page (opens in a new tab)"
+msgstr "Siirry muokkaamaan sivua (avautuu uuteen välilehteen)"
+
+msgctxt "Helfi search"
+msgid "Go to page (opens in a new tab)"
+msgstr "Siirry sivulle (avautuu uuteen välilehteen)"
+
+msgctxt "Helfi search"
+msgid "No similar content found."
+msgstr "Samankaltaista sisältöä ei löytynyt."
+
+msgctxt "Helfi search"
+msgid "Service"
+msgstr "Palvelu"
+
+msgctxt "Helfi search"
+msgid "Unit"
+msgstr "Toimipiste"
