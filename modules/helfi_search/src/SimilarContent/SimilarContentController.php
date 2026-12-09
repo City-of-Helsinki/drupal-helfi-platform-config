@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace Drupal\helfi_search\SimilarContent;
 
 use Drupal\Core\Controller\ControllerBase;
-use Drupal\Core\Database\Connection;
+use Drupal\Core\Datetime\DateFormatterInterface;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityInterface;
+use Drupal\Core\Entity\EntityTypeBundleInfoInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\Utility\Error;
-use Drupal\helfi_search\DocumentKeyTrait;
+use Drupal\helfi_api_base\Environment\EnvironmentResolverException;
+use Drupal\helfi_api_base\Environment\EnvironmentResolverInterface;
 use Elastic\Elasticsearch\Exception\ElasticsearchException;
 use Elastic\Transport\Exception\TransportException;
 use Psr\Log\LoggerInterface;
@@ -18,11 +20,9 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
- * Shows the markdown of an entity next to the markdown of similar content.
+ * Shows an entity next to similar content.
  */
 final class SimilarContentController extends ControllerBase {
-
-  use DocumentKeyTrait;
 
   /**
    * Static cache so title() and view() share one query.
@@ -32,8 +32,10 @@ final class SimilarContentController extends ControllerBase {
   private array $documents = [];
 
   public function __construct(
-    private readonly Connection $database,
-    private readonly SimilarContentFinder $finder,
+    private readonly SimilarContentFinderInterface $finder,
+    private readonly EnvironmentResolverInterface $environmentResolver,
+    private readonly DateFormatterInterface $dateFormatter,
+    private readonly EntityTypeBundleInfoInterface $bundleInfo,
     #[Autowire(service: 'logger.channel.helfi_search')]
     private readonly LoggerInterface $logger,
   ) {
@@ -56,11 +58,17 @@ final class SimilarContentController extends ControllerBase {
     }
 
     $translation = $entity->getTranslation($langcode);
+    $page = SimilarDocument::fromEntity($translation, $this->activeInstance(), $this->finder->getMarkdown($translation) ?? '');
+
+    $documents = [];
+    foreach ($this->documents($translation) as $document) {
+      $documents[] = $this->item($document);
+    }
 
     return [
       '#theme' => 'helfi_search_similar_content',
-      '#markdown' => $this->getMarkdown($translation) ?? '',
-      '#documents' => $this->documents($translation),
+      '#page' => $this->item($page),
+      '#documents' => $documents,
       '#edit_url' => $translation->hasLinkTemplate('edit-form') ? $translation->toUrl('edit-form') : NULL,
       '#attached' => ['library' => ['helfi_search/similar_content']],
       '#cache' => [
@@ -95,27 +103,6 @@ final class SimilarContentController extends ControllerBase {
   }
 
   /**
-   * Reads the entity's stored markdown.
-   *
-   * @param \Drupal\Core\Entity\ContentEntityInterface $entity
-   *   The entity to read.
-   *
-   * @return string|null
-   *   The markdown of the whole document, or NULL if it has not been
-   *   processed yet.
-   */
-  private function getMarkdown(ContentEntityInterface $entity): ?string {
-    $query = $this->database->select(self::DOCUMENT_TABLE, 'd')
-      ->fields('d', ['markdown']);
-
-    $markdown = self::keyCondition($query, $entity)
-      ->execute()
-      ->fetchField();
-
-    return is_string($markdown) ? $markdown : NULL;
-  }
-
-  /**
    * Finds the similar documents once per translation.
    *
    * @return \Drupal\helfi_search\SimilarContent\SimilarDocument[]
@@ -135,6 +122,68 @@ final class SimilarContentController extends ControllerBase {
     }
 
     return $this->documents[$key];
+  }
+
+  /**
+   * Builds the template variables of a document.
+   *
+   * @param \Drupal\helfi_search\SimilarContent\SimilarDocument $document
+   *   The document.
+   *
+   * @return array<string, mixed>
+   *   The document label, url, content and metadata.
+   */
+  private function item(SimilarDocument $document): array {
+    return [
+      'label' => $document->label,
+      'url' => $document->url,
+      'content' => ['#markup' => MarkdownRenderer::render($document->markdown)],
+      'instance' => $this->instanceLabel($document->instance),
+      'type' => $this->bundleLabel($document->entityType, $document->bundle),
+      'published' => $document->published ? $this->dateFormatter->format($document->published, 'custom', 'j.n.Y') : NULL,
+      'changed' => $document->changed ? $this->dateFormatter->format($document->changed, 'custom', 'j.n.Y') : NULL,
+    ];
+  }
+
+  /**
+   * Gets the instance name of this site.
+   */
+  private function activeInstance(): string {
+    try {
+      return $this->environmentResolver->getActiveProject()->getName();
+    }
+    catch (EnvironmentResolverException) {
+      return '';
+    }
+  }
+
+  /**
+   * Gets the label of an instance.
+   */
+  private function instanceLabel(string $instance): string {
+    if ($instance === '') {
+      return '';
+    }
+
+    try {
+      return (string) $this->environmentResolver->getProject($instance)->label();
+    }
+    catch (EnvironmentResolverException) {
+      return $instance;
+    }
+  }
+
+  /**
+   * Gets the label of a content type.
+   */
+  private function bundleLabel(string $entityType, string $bundle): string {
+    $label = match ($entityType) {
+      'tpr_service' => $this->t('Service', [], ['context' => 'Helfi search']),
+      'tpr_unit' => $this->t('Unit', [], ['context' => 'Helfi search']),
+      default => $this->bundleInfo->getBundleInfo($entityType)[$bundle]['label'] ?? $bundle,
+    };
+
+    return (string) $label;
   }
 
 }

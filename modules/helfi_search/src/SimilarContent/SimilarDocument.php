@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Drupal\helfi_search\SimilarContent;
 
+use Drupal\Core\Entity\ContentEntityInterface;
+use Drupal\Core\Entity\EntityChangedInterface;
+
 /**
  * A document from the shared embeddings index.
  */
@@ -15,6 +18,10 @@ final readonly class SimilarDocument {
     public string $url,
     public string $instance,
     public string $markdown,
+    public string $entityType = '',
+    public string $bundle = '',
+    public ?int $published = NULL,
+    public ?int $changed = NULL,
   ) {
   }
 
@@ -33,6 +40,36 @@ final readonly class SimilarDocument {
       url: self::firstString($source['url'] ?? NULL),
       instance: self::firstString($source['instance'] ?? NULL),
       markdown: self::firstString($source['markdown'] ?? NULL),
+      entityType: self::firstString($source['entity_type'] ?? NULL),
+      bundle: self::firstString($source['entity_bundle'] ?? NULL),
+      published: self::timestamp($source['published_at'] ?? NULL),
+      changed: self::timestamp($source['changed'] ?? NULL),
+    );
+  }
+
+  /**
+   * Builds the document from an entity of this site.
+   *
+   * @param \Drupal\Core\Entity\ContentEntityInterface $entity
+   *   The entity.
+   * @param string $instance
+   *   The instance of this site.
+   * @param string $markdown
+   *   The markdown of the entity.
+   */
+  public static function fromEntity(ContentEntityInterface $entity, string $instance, string $markdown): self {
+    $published = $entity->hasField('published_at') ? $entity->get('published_at')->value : NULL;
+
+    return new self(
+      id: $entity->getEntityTypeId() . ':' . $entity->id(),
+      label: (string) $entity->label(),
+      url: $entity->hasLinkTemplate('canonical') ? $entity->toUrl()->toString() : '',
+      instance: $instance,
+      markdown: $markdown,
+      entityType: $entity->getEntityTypeId(),
+      bundle: $entity->bundle(),
+      published: self::timestamp($published),
+      changed: $entity instanceof EntityChangedInterface ? $entity->getChangedTime() : NULL,
     );
   }
 
@@ -45,6 +82,25 @@ final readonly class SimilarDocument {
     }
 
     return is_scalar($value) ? (string) $value : '';
+  }
+
+  /**
+   * Reads a date as a timestamp.
+   */
+  private static function timestamp(mixed $value): ?int {
+    if (is_array($value)) {
+      $value = array_first($value);
+    }
+
+    if (is_numeric($value)) {
+      return (int) $value;
+    }
+
+    if (is_string($value) && ($time = strtotime($value)) !== FALSE) {
+      return $time;
+    }
+
+    return NULL;
   }
 
 }
