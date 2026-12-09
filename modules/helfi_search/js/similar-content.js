@@ -15,6 +15,7 @@
 
           root.querySelectorAll('[data-similar-content-tab]').forEach((other) => {
             other.setAttribute('aria-selected', String(other === tab));
+            other.classList.toggle('helfi-dialog__nav-link--active', other === tab);
           });
           root.querySelectorAll('[data-similar-content-panel]').forEach((panel) => {
             panel.hidden = panel.dataset.similarContentPanel !== index;

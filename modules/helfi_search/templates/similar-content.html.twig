@@ -1,42 +1,71 @@
 {#
 /**
  * @file
- * Side-by-side view of a page's markdown and the markdown of similar pages.
+ * Side-by-side view of a page and similar pages.
  *
  * Available variables:
- * - markdown: Markdown of the current page.
- * - documents: List of \Drupal\helfi_search\SimilarContent\SimilarDocument
- *   objects
+ * - page: The current page.
+ * - documents: List of similar pages.
+ *
+ * Each page has a label, url, content, instance, type, published and changed.
  */
 #}
-<div class="similar-content" data-similar-content>
-  {% if documents %}
-    <div class="similar-content__tabs" role="tablist">
-      {% for document in documents %}
-        <button type="button" class="similar-content__tab" role="tab" data-similar-content-tab="{{ loop.index0 }}" aria-selected="{{ loop.first ? 'true' : 'false' }}" title="{{ document.label }}">{{ 'Hit #@number'|t({'@number': loop.index}, {'context': 'Helfi search'}) }}</button>
-      {% endfor %}
-    </div>
+{% import _self as similar %}
+
+{# Render the card heading, instance, page title and metadata. #}
+{% macro header(heading, item, modifier) %}
+  <div class="similar-content__header{{ modifier ? ' similar-content__header--' ~ modifier }}">
+    <p class="helfi-dialog__heading similar-content__eyebrow">{{ heading }}</p>
+    {% if item.instance %}
+      <p class="similar-content__instance">{{ 'Instance: @instance'|t({'@instance': item.instance}, {'context': 'Helfi search'}) }}</p>
+    {% endif %}
+  </div>
+  <h3 class="similar-content__title" title="{{ item.label }}">{{ item.label }}</h3>
+  {% set meta = [] %}
+  {% if item.type %}
+    {% set meta = meta|merge([item.type]) %}
   {% endif %}
-  <div class="similar-content__columns">
-    <div class="similar-content__column">
-      <h3 class="similar-content__heading">{{ 'This page'|t({}, {'context': 'Helfi search'}) }}</h3>
-      <pre class="similar-content__markdown">{{ markdown }}</pre>
+  {% if item.published %}
+    {% set meta = meta|merge(['published @date'|t({'@date': item.published}, {'context': 'Helfi search'})]) %}
+  {% endif %}
+  {% if item.changed %}
+    {% set meta = meta|merge(['updated @date'|t({'@date': item.changed}, {'context': 'Helfi search'})]) %}
+  {% endif %}
+  {% if meta %}
+    <p class="similar-content__meta">{{ meta|join(' · ') }}</p>
+  {% endif %}
+{% endmacro %}
+
+<div class="helfi-dialog__layout similar-content" data-similar-content>
+  {% if documents %}
+    <nav class="helfi-dialog__nav" role="tablist" aria-orientation="vertical">
+      {% for document in documents %}
+        <button type="button" class="helfi-dialog__nav-link{{ loop.first ? ' helfi-dialog__nav-link--active' }}" role="tab" data-similar-content-tab="{{ loop.index0 }}" aria-selected="{{ loop.first ? 'true' : 'false' }}" title="{{ document.label }}">{{ 'Hit #@number'|t({'@number': loop.index}, {'context': 'Helfi search'}) }}</button>
+      {% endfor %}
+    </nav>
+  {% endif %}
+  <div class="helfi-dialog__columns">
+    <div class="helfi-dialog__column">
+      <div class="similar-content__content">
+        {{ similar.header('Current page'|t({}, {'context': 'Helfi search'}), page) }}
+        <div class="similar-content__text">{{ page.content }}</div>
+      </div>
       {% if edit_url %}
-        {{ link('Go to edit page (opens in a new tab)' | t({}, {'context': 'Helfi search'}), edit_url, { target: '_blank' }) }}
+        {{ link('Go to edit page (opens in a new tab)' | t({}, {'context': 'Helfi search'}), edit_url, { target: '_blank', class: ['similar-content__link'] }) }}
       {% endif %}
     </div>
-    <div class="similar-content__column">
-      {% if documents %}
-        {% for document in documents %}
-          <section class="similar-content__panel" role="tabpanel" data-similar-content-panel="{{ loop.index0 }}"{{ loop.first ? '' : ' hidden' }}>
-            <h3 class="similar-content__heading">{{ document.label }}</h3>
-            <pre class="similar-content__markdown">{{ document.markdown }}</pre>
-            <a href="{{ document.url }}" target="_blank">{{ 'Go to page (opens in a new tab)' | t({}, {'context': 'Helfi search'}) }}</a>
-          </section>
-        {% endfor %}
-      {% else %}
+    {% for document in documents %}
+      <section class="helfi-dialog__column" role="tabpanel" data-similar-content-panel="{{ loop.index0 }}"{{ loop.first ? '' : ' hidden' }}>
+        <div class="similar-content__content">
+          {{ similar.header('Comparison page'|t({}, {'context': 'Helfi search'}), document, 'comparison') }}
+          <div class="similar-content__text">{{ document.content }}</div>
+        </div>
+        <a href="{{ document.url }}" class="similar-content__link" target="_blank">{{ 'Go to page (opens in a new tab)' | t({}, {'context': 'Helfi search'}) }}</a>
+      </section>
+    {% else %}
+      <div class="helfi-dialog__column">
         <p>{{ 'No similar content found.'|t({}, {'context': 'Helfi search'}) }}</p>
-      {% endif %}
-    </div>
+      </div>
+    {% endfor %}
   </div>
 </div>
