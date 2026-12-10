@@ -171,23 +171,25 @@ import Panzoom from '@panzoom/panzoom';
     dialog.className = 'image-viewer__dialog';
     dialog.setAttribute('aria-label', Drupal.t('Image viewer', {}, { context: 'Image viewer' }));
     dialog.innerHTML = `
-      <div class="image-viewer__toolbar">
+      <div class="image-viewer__bar image-viewer__bar--top">
         <button type="button" class="image-viewer__button image-viewer__button--zoom-out">
-          ${Drupal.t('Zoom out', {}, { context: 'Image viewer' })}
+          <span class="visually-hidden">${Drupal.t('Zoom out', {}, { context: 'Image viewer' })}</span>
         </button>
         <span class="image-viewer__level"></span>
         <button type="button" class="image-viewer__button image-viewer__button--zoom-in">
-          ${Drupal.t('Zoom in', {}, { context: 'Image viewer' })}
+          <span class="visually-hidden">${Drupal.t('Zoom in', {}, { context: 'Image viewer' })}</span>
         </button>
         <button type="button" class="image-viewer__button image-viewer__button--close">
-          ${Drupal.t('Close', {}, { context: 'Image viewer' })}
+          <span class="image-viewer__button-label">${Drupal.t('Close', {}, { context: 'Image viewer' })}</span>
         </button>
       </div>
       <div class="image-viewer__stage">
         <img class="image-viewer__image" alt="">
         <div class="image-viewer__status" role="status"></div>
       </div>
-      <p class="image-viewer__caption"></p>
+      <div class="image-viewer__bar image-viewer__bar--bottom">
+        <p class="image-viewer__caption"></p>
+      </div>
     `;
 
     stage = dialog.querySelector('.image-viewer__stage');
