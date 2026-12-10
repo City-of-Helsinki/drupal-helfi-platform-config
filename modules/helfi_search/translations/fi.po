@@ -43,7 +43,7 @@ msgstr "Jokainen hakutulos saa pistemäärän väliltä 0–1. Jos haun paras tu
 msgctxt "Dashboard"
 msgid "1 page with similar content"
 msgid_plural "@count pages with similar content"
-msgstr[0] "1 samankaltanen sisältö"
+msgstr[0] "1 samankaltainen sisältö"
 msgstr[1] "@count samankaltaista sisältöä"
 
 msgctxt "Helfi search"
