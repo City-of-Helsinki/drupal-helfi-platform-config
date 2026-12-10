@@ -9,12 +9,31 @@ use Drupal\Core\Entity\EntityChangedInterface;
 
 /**
  * A document from the shared embeddings index.
+ *
+ * @phpstan-type SimilarChunks array{before: string, match: string, after: string}
+ * @phpstan-type SimilarMatch array{source: SimilarChunks, target: SimilarChunks}
  */
 final readonly class SimilarDocument {
 
   /**
    * Constructs a new document.
    *
+   * @param string $id
+   *   The document ID.
+   * @param string $label
+   *   The page title.
+   * @param string $url
+   *   The page URL.
+   * @param string $instance
+   *   The instance the page belongs to.
+   * @param string $entityType
+   *   The entity type ID.
+   * @param string $bundle
+   *   The bundle.
+   * @param int|null $published
+   *   The publishing timestamp.
+   * @param int|null $changed
+   *   The timestamp of the last change.
    * @param list<SimilarMatch> $matches
    *   Chunks of the compared page paired with the closest chunks of this
    *   document.

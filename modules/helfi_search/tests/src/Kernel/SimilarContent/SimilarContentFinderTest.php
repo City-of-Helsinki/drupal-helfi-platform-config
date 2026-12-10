@@ -111,12 +111,28 @@ class SimilarContentFinderTest extends KernelTestBase {
     $this->assertCount(1, $documents, 'A document without matching chunks is skipped.');
     $this->assertSame([
       [
-        'source' => ['before' => '', 'match' => 'First chunk', 'after' => 'Second chunk'],
-        'target' => ['before' => '', 'match' => 'Before chunk with enough words to be cut before the fifty characters.', 'after' => 'Matching'],
+        'source' => [
+          'before' => '',
+          'match' => 'First chunk',
+          'after' => 'Second chunk',
+        ],
+        'target' => [
+          'before' => '',
+          'match' => 'Before chunk with enough words to be cut before the fifty characters.',
+          'after' => 'Matching',
+        ],
       ],
       [
-        'source' => ['before' => 'First chunk', 'match' => 'Second chunk', 'after' => 'Third chunk with enough words to be cut after the…'],
-        'target' => ['before' => '…words to be cut before the fifty characters.', 'match' => 'Matching', 'after' => 'After'],
+        'source' => [
+          'before' => 'First chunk',
+          'match' => 'Second chunk',
+          'after' => 'Third chunk with enough words to be cut after the…',
+        ],
+        'target' => [
+          'before' => '…words to be cut before the fifty characters.',
+          'match' => 'Matching',
+          'after' => 'After',
+        ],
       ],
     ], $documents[0]->matches, 'Each match has the shortened chunks before and after it.');
 

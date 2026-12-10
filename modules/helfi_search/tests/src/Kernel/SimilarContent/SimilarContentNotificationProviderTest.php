@@ -61,7 +61,10 @@ class SimilarContentNotificationProviderTest extends KernelTestBase {
   public function testSimilarContent(): void {
     $entity = EntityTestMulRevPub::create();
     $entity->save();
-    $this->fillChunks($entity, [new Chunk(text: 'First', snippet: 'First'), new Chunk(text: 'Second', snippet: 'Second')]);
+    $this->fillChunks($entity, [
+      new Chunk(text: 'First', snippet: 'First'),
+      new Chunk(text: 'Second', snippet: 'Second'),
+    ]);
 
     $history = [];
     $provider = $this->createProvider([

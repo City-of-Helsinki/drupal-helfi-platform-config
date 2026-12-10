@@ -19,6 +19,9 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
  * Finds content that is similar to an entity.
+ *
+ * @phpstan-import-type SimilarMatch from SimilarDocument
+ * @phpstan-import-type SimilarChunks from SimilarDocument
  */
 final class SimilarContentFinder {
 
