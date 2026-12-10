@@ -53,6 +53,10 @@ msgstr[0] "Samankaltaisia sisältöjä (1 osuma)"
 msgstr[1] "Samankaltaisia sisältöjä (@count osumaa)"
 
 msgctxt "Helfi search"
+msgid "Similar content hits"
+msgstr "Samankaltaisten sisältöjen osumat"
+
+msgctxt "Helfi search"
 msgid "Hit #@number"
 msgstr "@number. osuma"
 

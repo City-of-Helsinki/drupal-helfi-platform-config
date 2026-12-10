@@ -53,7 +53,7 @@
 
 <div class="helfi-dialog__layout similar-content" data-similar-content>
   {% if documents %}
-    <nav class="helfi-dialog__nav" role="tablist" aria-orientation="vertical">
+    <nav class="helfi-dialog__nav" role="tablist" aria-orientation="vertical" aria-label="{{ 'Similar content hits'|t({}, {'context': 'Helfi search'}) }}">
       {% for document in documents %}
         <button type="button" class="helfi-dialog__nav-link{{ loop.first ? ' helfi-dialog__nav-link--active' }}" role="tab" data-similar-content-tab="{{ loop.index0 }}" aria-selected="{{ loop.first ? 'true' : 'false' }}" title="{{ document.label }}">{{ 'Hit #@number'|t({'@number': loop.index}, {'context': 'Helfi search'}) }}</button>
       {% endfor %}
