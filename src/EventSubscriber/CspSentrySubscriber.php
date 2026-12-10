@@ -15,6 +15,8 @@ use Drupal\csp\Event\PolicyAlterEvent;
  */
 class CspSentrySubscriber extends CspSubscriberBase {
 
+  const SCRIPT_SRC = ['https://browser.sentry-cdn.com'];
+
   /**
    * Alter CSP policies.
    *
@@ -38,6 +40,8 @@ class CspSentrySubscriber extends CspSubscriberBase {
       $policy = $event->getPolicy();
       $policy->fallbackAwareAppendIfEnabled('connect-src', [$sentryUrl]);
     }
+
+    parent::policyAlter($event);
   }
 
 }

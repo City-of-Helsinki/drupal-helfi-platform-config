@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\helfi_paragraphs_curated_event_list\Kernel;
 
+use Drupal\Component\Datetime\TimeInterface;
 use Drupal\Core\Render\HtmlResponse;
 use Drupal\Core\Url;
 use Drupal\helfi_paragraphs_curated_event_list\Controller\HtmxController;
@@ -236,6 +237,18 @@ class HtmxControllerTest extends KernelTestBase {
    */
   #[Test]
   public function testExpiredAndActive(): void {
+    // Freeze the time, and use absolute event times based on it. Relative
+    // times like '+1 day' are resolved against the clock when the event is
+    // loaded, so the max age was off by a second whenever the clock ticked
+    // between that and the max age calculation.
+    $now = time();
+    $time = $this->prophesize(TimeInterface::class);
+    $time->getCurrentTime()->willReturn($now);
+    $time->getRequestTime()->willReturn($now);
+    $time->getCurrentMicroTime()->willReturn((float) $now);
+    $time->getRequestMicroTime()->willReturn((float) $now);
+    $this->container->set('datetime.time', $time->reveal());
+
     $client = $this->setupMockHttpClient([
       new Response(body: (string) json_encode([
         'data' => [
@@ -244,16 +257,16 @@ class HtmxControllerTest extends KernelTestBase {
             'name' => [
               'en' => 'Title expired',
             ],
-            'start_time' => 'now',
-            'end_time' => '-1 day',
+            'start_time' => gmdate('c', $now),
+            'end_time' => gmdate('c', $now - 86400),
           ],
           [
             'id' => 'helsinki:123',
             'name' => [
               'en' => 'Title active',
             ],
-            'start_time' => 'now',
-            'end_time' => '+1 day',
+            'start_time' => gmdate('c', $now),
+            'end_time' => gmdate('c', $now + 86400),
           ],
         ],
       ])),

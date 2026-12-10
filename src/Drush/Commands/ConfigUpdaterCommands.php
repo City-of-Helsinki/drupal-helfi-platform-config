@@ -85,6 +85,12 @@ final class ConfigUpdaterCommands extends DrushCommands {
       $module = $this->moduleHandler->getModule('helfi_platform_config');
 
       $submodules = $this->getModules($module->getPath() . '/modules/', ignore: $ignore);
+      sort($submodules);
+
+      // Install shared field storages first.
+      if (in_array('helfi_base_content', $submodules, TRUE)) {
+        $submodules = ['helfi_base_content', ...array_diff($submodules, ['helfi_base_content'])];
+      }
       $modules = ['helfi_platform_config', ...$submodules];
     }
     $this->configUpdater->update(...$modules);

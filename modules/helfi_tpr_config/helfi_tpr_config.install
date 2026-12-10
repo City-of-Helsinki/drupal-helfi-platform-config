@@ -8,6 +8,10 @@
 declare(strict_types=1);
 
 use Drupal\Component\Render\FormattableMarkup;
+use Drupal\Core\Entity\ContentEntityTypeInterface;
+use Drupal\Core\Entity\EntityDefinitionUpdateManagerInterface;
+use Drupal\Core\Entity\EntityFieldManagerInterface;
+use Drupal\Core\Entity\Sql\SqlContentEntityStorage;
 use Drupal\Core\Extension\ModuleExtensionList;
 use Drupal\Core\Field\BaseFieldDefinition;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
@@ -294,4 +298,95 @@ function helfi_tpr_config_update_11001(&$sandbox): ?FormattableMarkup {
  */
 function helfi_tpr_config_update_11002(): void {
   // Moved the field installation to helfi_ai_update_11003().
+}
+
+/**
+ * UHF-13547: Fix TPR entity field storage definitions.
+ */
+function helfi_tpr_config_update_11003(): void {
+  $manager = \Drupal::entityDefinitionUpdateManager();
+  $entity_type_manager = \Drupal::entityTypeManager();
+  $field_manager = \Drupal::service(EntityFieldManagerInterface::class);
+
+  foreach ($entity_type_manager->getDefinitions() as $entity_type_id => $entity_type) {
+    if (
+      !$entity_type instanceof ContentEntityTypeInterface ||
+      $entity_type->getProvider() !== 'helfi_tpr' ||
+      !$manager->getEntityType($entity_type_id)
+    ) {
+      continue;
+    }
+    $storage = $entity_type_manager->getStorage($entity_type_id);
+
+    if (!$storage instanceof SqlContentEntityStorage) {
+      continue;
+    }
+    _helfi_tpr_config_make_owner_revisionable($entity_type, $field_manager->getFieldStorageDefinitions($entity_type_id));
+
+    $changes = $manager->getChangeList()[$entity_type_id]['field_storage_definitions'] ?? [];
+    $definitions = $field_manager->getFieldStorageDefinitions($entity_type_id);
+
+    // Content translation provides its metadata fields, because the entity
+    // types use content_translation_* fields as their owner and published
+    // fields.
+    foreach ($changes as $field_name => $change) {
+      if ($change === EntityDefinitionUpdateManagerInterface::DEFINITION_CREATED) {
+        $manager->installFieldStorageDefinition($field_name, $entity_type_id, $definitions[$field_name]->getProvider(), $definitions[$field_name]);
+      }
+    }
+  }
+}
+
+/**
+ * Makes the content_translation_uid field of a TPR entity type revisionable.
+ *
+ * The TPR entity types use content_translation_uid as their owner field.
+ * Content translation replaced it with its own revisionable field, but the
+ * column was never added to the revision data table. Core can't add a column
+ * to a field that has data, so add and populate the column here, and let core
+ * update the rest.
+ *
+ * @param \Drupal\Core\Entity\ContentEntityTypeInterface $entity_type
+ *   The entity type.
+ * @param \Drupal\Core\Field\FieldStorageDefinitionInterface[] $definitions
+ *   The current field storage definitions.
+ */
+function _helfi_tpr_config_make_owner_revisionable(ContentEntityTypeInterface $entity_type, array $definitions): void {
+  $manager = \Drupal::entityDefinitionUpdateManager();
+  $field_name = 'content_translation_uid';
+  $entity_type_id = $entity_type->id();
+  $installed = $manager->getFieldStorageDefinition($field_name, $entity_type_id);
+  $data_table = $entity_type->getDataTable();
+  $revision_table = $entity_type->getRevisionDataTable();
+
+  if (
+    !$installed ||
+    !isset($definitions[$field_name]) ||
+    $installed->isRevisionable() ||
+    !$definitions[$field_name]->isRevisionable() ||
+    !$data_table ||
+    !$revision_table
+  ) {
+    return;
+  }
+  $database = \Drupal::database();
+  $schema_data = \Drupal::keyValue('entity.storage_schema.sql');
+  $key = "$entity_type_id.field_schema_data.$field_name";
+  $field_schema = $schema_data->get($key);
+  $column = $field_schema[$data_table]['fields'][$field_name] ?? NULL;
+
+  if (!$column) {
+    return;
+  }
+
+  if (!$database->schema()->fieldExists($revision_table, $field_name)) {
+    $database->schema()->addField($revision_table, $field_name, $column + ['initial' => 0]);
+  }
+  $database->query("UPDATE {{$revision_table}} r INNER JOIN {{$data_table}} d ON d.id = r.id AND d.langcode = r.langcode SET r.$field_name = d.$field_name");
+
+  // Store the schema of the added column, so core only adds the indexes.
+  $field_schema[$revision_table] = ['fields' => [$field_name => $column]];
+  $schema_data->set($key, $field_schema);
+
+  $manager->updateFieldStorageDefinition($definitions[$field_name]);
 }

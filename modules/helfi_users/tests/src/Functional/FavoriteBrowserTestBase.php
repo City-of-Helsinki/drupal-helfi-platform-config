@@ -23,6 +23,7 @@ abstract class FavoriteBrowserTestBase extends BrowserTestBase {
     'content_translation',
     'field_group',
     'helfi_users',
+    'helfi_users_test',
   ];
 
   /**

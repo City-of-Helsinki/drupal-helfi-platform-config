@@ -6,9 +6,15 @@ namespace Drupal\Tests\helfi_ai\Kernel;
 
 use Drupal\helfi_ai\Controller\TextStreamController;
 use Drupal\helfi_ai\Service\TextServicesGenerator;
+use Drupal\helfi_api_base\Environment\EnvironmentEnum;
+use Drupal\helfi_api_base\Environment\Project;
+use Drupal\helfi_platform_config\EntityTask\EntityTaskStorage;
 use Drupal\KernelTests\Core\Entity\EntityKernelTestBase;
+use Drupal\node\Entity\Node;
+use Drupal\node\Entity\NodeType;
 use Drupal\Tests\helfi_ai\Traits\TextServicesTestTrait;
 use Drupal\Tests\helfi_api_base\Traits\ApiTestTrait;
+use Drupal\Tests\helfi_api_base\Traits\EnvironmentResolverTrait;
 use GuzzleHttp\Psr7\Response as GuzzleResponse;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
@@ -27,6 +33,7 @@ use Symfony\Component\HttpFoundation\Request;
 class TextStreamControllerTest extends EntityKernelTestBase {
 
   use ApiTestTrait;
+  use EnvironmentResolverTrait;
   use TextServicesTestTrait;
 
   /**
@@ -62,17 +69,11 @@ class TextStreamControllerTest extends EntityKernelTestBase {
   protected function setUp(): void {
     parent::setUp();
 
+    $this->setActiveProject(Project::ASUMINEN, EnvironmentEnum::Test);
     $this->installConfig(['helfi_ai']);
     $this->setUpTextServices();
 
-    $this->config('helfi_ai.settings')
-      ->set('enable_tone_check', TRUE)
-      ->save();
-
-    $this->controller = new TextStreamController(
-      $this->container->get(TextServicesGenerator::class),
-      $this->container->get('config.factory'),
-    );
+    $this->controller = TextStreamController::create($this->container);
   }
 
   /**
@@ -123,17 +124,13 @@ class TextStreamControllerTest extends EntityKernelTestBase {
   }
 
   /**
-   * The tone check endpoint checks the feature flag.
+   * The tone check endpoint is disabled outside the enabled environments.
    */
-  public function testToneRouteChecksFeatureFlag(): void {
+  public function testToneRouteDisabledInProduction(): void {
+    $this->setActiveProject(Project::ASUMINEN, EnvironmentEnum::Prod);
     $this->drupalSetUpCurrentUser(permissions: [self::FEATURES['tone'][1]]);
-    $body = ['text' => ' ', 'langcode' => 'fi'];
 
-    // The flag is enabled: the request reaches the empty text check.
-    $this->assertSame(400, $this->processRequest($this->request('tone', $body))->getStatusCode());
-
-    $this->config('helfi_ai.settings')->set('enable_tone_check', FALSE)->save();
-    $response = $this->processRequest($this->request('tone', $body));
+    $response = $this->processRequest($this->request('tone', ['text' => ' ', 'langcode' => 'fi']));
     $this->assertSame(403, $response->getStatusCode());
     $this->assertSame('{"error":"The feature is disabled."}', $response->getContent());
   }
@@ -156,6 +153,37 @@ class TextStreamControllerTest extends EntityKernelTestBase {
     $this->assertTrue($done['done']);
     $this->assertStringStartsWith('<h2>Asukaspysäköinti</h2>', $done['result']);
     $this->assertSame('{"text":"<p>Asukaspysäköinti</p>","content_language":"fi","stream":true}', (string) $this->textServicesResponses->getLastRequest()?->getBody());
+  }
+
+  /**
+   * A completed tone check marks the posted page done if the user can edit it.
+   */
+  public function testToneCheckCompletesPostedPage(): void {
+    $this->installEntitySchema('node');
+    $this->installSchema('helfi_platform_config', ['helfi_entity_task']);
+    NodeType::create(['type' => 'page', 'name' => 'Page'])->save();
+    $node = Node::create(['type' => 'page', 'title' => 'Page']);
+    $node->save();
+    $storage = $this->container->get(EntityTaskStorage::class);
+    $storage->mark($node, 'tone_check');
+    $this->drupalSetUpCurrentUser(permissions: ['bypass node access']);
+
+    foreach (['user' => TRUE, 'node' => FALSE] as $entityType => $pending) {
+      $this->textServicesResponses->append(new GuzzleResponse(
+        200,
+        ['Content-Type' => 'text/event-stream'],
+        $this->getFixture('helfi_ai', 'tone-stream.txt'),
+      ));
+      $response = $this->controller->stream($this->request('tone', [
+        'text' => '<p>Teksti</p>',
+        'langcode' => 'en',
+        'entityType' => $entityType,
+        'entityId' => (string) $node->id(),
+      ]), 'tone');
+      $this->assertInstanceOf(EventStreamResponse::class, $response);
+      $this->streamedData($response);
+      $this->assertSame($pending, $storage->isPending($node, 'tone_check'));
+    }
   }
 
   /**

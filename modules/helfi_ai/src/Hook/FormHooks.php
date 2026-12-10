@@ -16,9 +16,8 @@ use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\helfi_ai\PreviewEntityBuilder;
 use Drupal\helfi_ai\Service\TextServicesGenerator;
+use Drupal\helfi_ai\ToneCheck\ToneCheckPrecheck;
 use Drupal\helfi_api_base\Environment\ActiveProjectRoles;
-use Drupal\helfi_api_base\Environment\EnvironmentEnum;
-use Drupal\helfi_api_base\Environment\EnvironmentResolverInterface;
 use Drupal\helfi_api_base\Environment\ProjectRoleEnum;
 use Drupal\node\NodeInterface;
 
@@ -29,36 +28,13 @@ final class FormHooks {
 
   use DependencySerializationTrait;
 
-  /**
-   * Environments where AI title suggestion is enabled.
-   *
-   * @todo UHF-13643 Remove when AI title suggestion is enabled in production.
-   */
-  private const array ENABLED_ENVIRONMENTS = [
-    EnvironmentEnum::Local,
-    EnvironmentEnum::Test,
-  ];
-
   public function __construct(
     protected readonly AccountInterface $currentUser,
     protected readonly ConfigFactoryInterface $configFactory,
     protected readonly TextServicesGenerator $generator,
     protected readonly ActiveProjectRoles $projectRoles,
-    protected readonly EnvironmentResolverInterface $environmentResolver,
+    protected readonly ToneCheckPrecheck $toneCheckPrecheck,
   ) {
-  }
-
-  /**
-   * Check if a feature is enabled.
-   *
-   * @param string $feature
-   *   The feature name as a string.
-   *
-   * @return bool
-   *   Returns true or false.
-   */
-  private function featureEnabled(string $feature): bool {
-    return (bool) $this->configFactory->get('helfi_ai.settings')->get($feature);
   }
 
   /**
@@ -96,29 +72,7 @@ final class FormHooks {
     if (!$this->currentUser->hasPermission('use helfi ai title suggestion')) {
       return FALSE;
     }
-    if (!$this->projectRoles->hasRole(ProjectRoleEnum::Core)) {
-      return FALSE;
-    }
-    return $this->titleSuggestionEnabled();
-  }
-
-  /**
-   * Checks if AI title suggestion should be enabled in the active environment.
-   *
-   * @return bool
-   *   TRUE if AI title suggestion should be enabled.
-   *
-   * @todo UHF-13643 Remove when AI title suggestion is enabled in production.
-   */
-  private function titleSuggestionEnabled(): bool {
-    try {
-      $environment = EnvironmentEnum::tryFrom($this->environmentResolver->getActiveEnvironmentName());
-
-      return in_array($environment, self::ENABLED_ENVIRONMENTS, TRUE);
-    }
-    catch (\InvalidArgumentException) {
-      return FALSE;
-    }
+    return $this->projectRoles->hasRole(ProjectRoleEnum::Core);
   }
 
   /**
@@ -138,7 +92,13 @@ final class FormHooks {
 
     $dialogOptions = [
       'width' => '45rem',
-      'classes' => ['ui-dialog' => 'helfi-ai-dialog'],
+      'classes' => [
+        'ui-dialog' => 'helfi-dialog',
+        'ui-dialog-titlebar' => 'helfi-dialog__header',
+        'ui-dialog-title' => 'helfi-dialog__title',
+        'ui-dialog-titlebar-close' => 'helfi-dialog__close',
+        'ui-dialog-content' => 'helfi-dialog__body',
+      ],
     ];
 
     $entity = PreviewEntityBuilder::fromFormState($form, $form_state);
@@ -228,7 +188,7 @@ final class FormHooks {
    */
   #[Hook('ckeditor5_plugin_info_alter')]
   public function ckeditor5PluginInfoAlter(array &$plugin_definitions): void {
-    if ($this->featureEnabled('enable_tone_check')) {
+    if ($this->toneCheckPrecheck->isEnabled()) {
       return;
     }
     // Remove the AI tone check plugin definition.
@@ -243,7 +203,7 @@ final class FormHooks {
    */
   #[Hook('editor_js_settings_alter')]
   public function editorJsSettingsAlter(array &$settings): void {
-    if ($this->featureEnabled('enable_tone_check')) {
+    if ($this->toneCheckPrecheck->isEnabled() && $this->currentUser->hasPermission('use helfi ai tone check')) {
       return;
     }
 

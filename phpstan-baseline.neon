@@ -1047,12 +1047,6 @@ parameters:
 			path: modules/hdbt_cookie_banner/src/Form/HdbtCookieBannerForm.php
 
 		-
-			message: '#^Parameter \#4 \$appRoot of class Drupal\\hdbt_cookie_banner\\Form\\HdbtCookieBannerForm constructor expects string, array\|bool\|float\|int\|string\|UnitEnum\|null given\.$#'
-			identifier: argument.type
-			count: 1
-			path: modules/hdbt_cookie_banner/src/Form/HdbtCookieBannerForm.php
-
-		-
 			message: '#^Method Drupal\\hdbt_cookie_banner\\Services\\CookieSettings\:\:getCookieBannerApiUrl\(\) should return string but returns Drupal\\Core\\GeneratedUrl\|string\.$#'
 			identifier: return.type
 			count: 1
@@ -3609,7 +3603,7 @@ parameters:
 		-
 			message: '#^Access to an undefined property object\:\:\$name\.$#'
 			identifier: property.notFound
-			count: 3
+			count: 2
 			path: modules/helfi_react_search/src/Controller/LinkedEventsAutocompleteController.php
 
 		-
@@ -6263,24 +6257,6 @@ parameters:
 			identifier: missingType.iterableValue
 			count: 1
 			path: tests/src/Unit/ClearSiteDataTest.php
-
-		-
-			message: '#^Method Drupal\\Tests\\helfi_platform_config\\Unit\\ConfigUpdate\\StorageComparerSortTest\:\:getSourceData\(\) return type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: tests/src/Unit/ConfigUpdate/StorageComparerSortTest.php
-
-		-
-			message: '#^Method Drupal\\Tests\\helfi_platform_config\\Unit\\ConfigUpdate\\StorageComparerSortTest\:\:getTargetData\(\) return type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: tests/src/Unit/ConfigUpdate/StorageComparerSortTest.php
-
-		-
-			message: '#^Property Drupal\\Tests\\helfi_platform_config\\Unit\\ConfigUpdate\\StorageComparerSortTest\:\:\$configData type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: tests/src/Unit/ConfigUpdate/StorageComparerSortTest.php
 
 		-
 			message: '#^Method Drupal\\Tests\\helfi_platform_config\\Unit\\EntityVersionMatcherTest\:\:setupEntityTypeDefinitions\(\) has parameter \$definitions with no value type specified in iterable type array\.$#'

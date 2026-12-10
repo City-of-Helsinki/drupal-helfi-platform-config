@@ -12,6 +12,8 @@ interface ConfigUpdaterInterface {
   /**
    * Updates role permissions.
    *
+   * Roles that don't exist are skipped.
+   *
    * @param array $permissionMap
    *   The role => permissions map.
    */
