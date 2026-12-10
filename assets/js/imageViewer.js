@@ -19,6 +19,9 @@ import Panzoom from '@panzoom/panzoom';
   // Drag resistance past the pan limit, lower values resist more.
   const OVERSCROLL_RESISTANCE = 0.55;
 
+  // Skip zoom and pan animations for users who prefer reduced motion.
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
   // Move the view in the arrow direction.
   const PAN_KEYS = {
     ArrowLeft: [1, 0],
@@ -90,6 +93,7 @@ import Panzoom from '@panzoom/panzoom';
     if (!panzoom) return;
 
     const zoomLevel = toLevel(panzoom.getScale());
+    stage.classList.toggle('image-viewer__stage--zoomed', zoomLevel > MIN_SCALE + SCALE_TOLERANCE);
     level.textContent = `${Math.round(zoomLevel * 10) / 10}×`;
     zoomOutButton.setAttribute('aria-disabled', String(zoomLevel <= MIN_SCALE + SCALE_TOLERANCE));
     zoomInButton.setAttribute('aria-disabled', String(zoomLevel >= MAX_SCALE - SCALE_TOLERANCE));
@@ -157,11 +161,11 @@ import Panzoom from '@panzoom/panzoom';
     if (pan.x === x && pan.y === y) return;
 
     if (scale <= MIN_SCALE + SCALE_TOLERANCE) {
-      panzoom.reset({ animate: true });
+      panzoom.reset({ animate: !reducedMotion.matches });
       return;
     }
 
-    panzoom.pan(pan.x, pan.y, { animate });
+    panzoom.pan(pan.x, pan.y, { animate: animate && !reducedMotion.matches });
   };
 
   /**
@@ -197,10 +201,10 @@ import Panzoom from '@panzoom/panzoom';
    */
   const zoomToLevel = (zoomLevel) => {
     if (zoomLevel <= MIN_SCALE) {
-      panzoom.reset({ animate: true });
+      panzoom.reset({ animate: !reducedMotion.matches });
       return;
     }
-    panzoom.zoom(toScale(Math.min(zoomLevel, MAX_SCALE)), { animate: true });
+    panzoom.zoom(toScale(Math.min(zoomLevel, MAX_SCALE)), { animate: !reducedMotion.matches });
   };
 
   /**
@@ -215,7 +219,7 @@ import Panzoom from '@panzoom/panzoom';
 
     event.preventDefault();
     panzoom.pan((direction[0] * PAN_STEP) / scale, (direction[1] * PAN_STEP) / scale, {
-      animate: true,
+      animate: !reducedMotion.matches,
       relative: true,
     });
   };
@@ -330,6 +334,7 @@ import Panzoom from '@panzoom/panzoom';
     maxScale = MAX_SCALE;
     panzoom = Panzoom(image, {
       canvas: true,
+      cursor: '',
       maxScale,
       minScale: MIN_SCALE,
       panOnlyWhenZoomed: true,
