@@ -15,8 +15,8 @@ final readonly class SimilarDocument {
   /**
    * Constructs a new document.
    *
-   * @param list<array{source: string, target: string}> $matches
-   *   Snippets of the compared page paired with the closest snippets of this
+   * @param list<SimilarMatch> $matches
+   *   Chunks of the compared page paired with the closest chunks of this
    *   document.
    */
   public function __construct(
@@ -24,7 +24,6 @@ final readonly class SimilarDocument {
     public string $label,
     public string $url,
     public string $instance,
-    public string $markdown,
     public string $entityType = '',
     public string $bundle = '',
     public ?int $published = NULL,
@@ -38,8 +37,8 @@ final readonly class SimilarDocument {
    *
    * @param array<string, mixed> $hit
    *   The hit.
-   * @param list<array{source: string, target: string}> $matches
-   *   The matching snippets.
+   * @param list<SimilarMatch> $matches
+   *   The matching chunks.
    */
   public static function fromHit(array $hit, array $matches = []): self {
     $source = is_array($hit['_source'] ?? NULL) ? $hit['_source'] : [];
@@ -49,7 +48,6 @@ final readonly class SimilarDocument {
       label: self::firstString($source['label'] ?? NULL),
       url: self::firstString($source['url'] ?? NULL),
       instance: self::firstString($source['instance'] ?? NULL),
-      markdown: self::firstString($source['markdown'] ?? NULL),
       entityType: self::firstString($source['entity_type'] ?? NULL),
       bundle: self::firstString($source['entity_bundle'] ?? NULL),
       published: self::timestamp($source['published_at'] ?? NULL),
@@ -65,10 +63,8 @@ final readonly class SimilarDocument {
    *   The entity.
    * @param string $instance
    *   The instance of this site.
-   * @param string $markdown
-   *   The markdown of the entity.
    */
-  public static function fromEntity(ContentEntityInterface $entity, string $instance, string $markdown): self {
+  public static function fromEntity(ContentEntityInterface $entity, string $instance): self {
     $published = $entity->hasField('published_at') ? $entity->get('published_at')->value : NULL;
 
     return new self(
@@ -76,7 +72,6 @@ final readonly class SimilarDocument {
       label: (string) $entity->label(),
       url: $entity->hasLinkTemplate('canonical') ? $entity->toUrl()->toString() : '',
       instance: $instance,
-      markdown: $markdown,
       entityType: $entity->getEntityTypeId(),
       bundle: $entity->bundle(),
       published: self::timestamp($published),

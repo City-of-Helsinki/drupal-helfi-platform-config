@@ -58,14 +58,16 @@ class SimilarContentFinderTest extends KernelTestBase {
     $entity = EntityTestMulRevPub::create();
     $entity->save();
     $this->fillChunks($entity, [
-      new Chunk(text: 'First', snippet: 'First snippet'),
-      new Chunk(text: 'Second', snippet: 'Second snippet'),
+      new Chunk(text: 'First', snippet: 'First chunk'),
+      new Chunk(text: 'Second', snippet: 'Second chunk'),
+      new Chunk(text: 'Third', snippet: 'Third chunk with enough words to be cut after the fifty characters.'),
     ]);
 
     $fieldPrefix = EmbeddingModel::DEFAULT->fieldPrefix();
-    $innerHit = fn (string $content): array => [
-      'hits' => ['hits' => [['fields' => [$fieldPrefix => [['content' => [$content]]]]]]],
+    $innerHit = fn (int $offset): array => [
+      'hits' => ['hits' => [['_nested' => ['field' => $fieldPrefix, 'offset' => $offset]]]],
     ];
+    $noInnerHit = ['hits' => ['hits' => []]];
 
     $history = [];
     $finder = new SimilarContentFinder(
@@ -77,16 +79,25 @@ class SimilarContentFinderTest extends KernelTestBase {
             'hits' => [
               [
                 '_id' => 'entity:node/1:en',
+                '_source' => [
+                  $fieldPrefix => [
+                    ['content' => 'Before chunk with enough words to be cut before the fifty characters.'],
+                    ['content' => 'Matching'],
+                    ['content' => 'After'],
+                  ],
+                ],
                 'inner_hits' => [
-                  'chunk_0' => ['hits' => ['hits' => []]],
-                  'chunk_1' => $innerHit('Matching snippet'),
+                  'chunk_0' => $innerHit(0),
+                  'chunk_1' => $innerHit(1),
+                  'chunk_2' => $noInnerHit,
                 ],
               ],
               [
                 '_id' => 'entity:node/2:en',
                 'inner_hits' => [
-                  'chunk_0' => ['hits' => ['hits' => []]],
-                  'chunk_1' => ['hits' => ['hits' => []]],
+                  'chunk_0' => $noInnerHit,
+                  'chunk_1' => $noInnerHit,
+                  'chunk_2' => $noInnerHit,
                 ],
               ],
             ],
@@ -98,11 +109,20 @@ class SimilarContentFinderTest extends KernelTestBase {
     $documents = $finder->findSimilar($entity);
 
     $this->assertCount(1, $documents, 'A document without matching chunks is skipped.');
-    $this->assertSame([['source' => 'Second snippet', 'target' => 'Matching snippet']], $documents[0]->matches);
+    $this->assertSame([
+      [
+        'source' => ['before' => '', 'match' => 'First chunk', 'after' => 'Second chunk'],
+        'target' => ['before' => '', 'match' => 'Before chunk with enough words to be cut before the fifty characters.', 'after' => 'Matching'],
+      ],
+      [
+        'source' => ['before' => 'First chunk', 'match' => 'Second chunk', 'after' => 'Third chunk with enough words to be cut after the…'],
+        'target' => ['before' => '…words to be cut before the fifty characters.', 'match' => 'Matching', 'after' => 'After'],
+      ],
+    ], $documents[0]->matches, 'Each match has the shortened chunks before and after it.');
 
     // Every chunk asks for its closest chunk under its own name.
     $body = Json::decode((string) $history[0]['request']->getBody());
-    $this->assertSame(['chunk_0', 'chunk_1'], array_column(array_column($body['knn'], 'inner_hits'), 'name'));
+    $this->assertSame(['chunk_0', 'chunk_1', 'chunk_2'], array_column(array_column($body['knn'], 'inner_hits'), 'name'));
   }
 
 }

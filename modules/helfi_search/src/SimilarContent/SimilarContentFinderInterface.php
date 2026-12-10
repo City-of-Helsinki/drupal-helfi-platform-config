@@ -30,16 +30,4 @@ interface SimilarContentFinderInterface {
    */
   public function findSimilar(ContentEntityInterface $entity, EmbeddingModel $model = EmbeddingModel::DEFAULT, int $size = 10): array;
 
-  /**
-   * Reads the entity's stored markdown.
-   *
-   * @param \Drupal\Core\Entity\ContentEntityInterface $entity
-   *   The entity to read.
-   *
-   * @return string|null
-   *   The markdown of the whole document, or NULL if it has not been
-   *   processed yet.
-   */
-  public function getMarkdown(ContentEntityInterface $entity): ?string;
-
 }

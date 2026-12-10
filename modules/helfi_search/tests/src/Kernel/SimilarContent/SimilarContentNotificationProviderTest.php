@@ -141,8 +141,9 @@ class SimilarContentNotificationProviderTest extends KernelTestBase {
 
     return [
       '_id' => $id,
+      '_source' => [$fieldPrefix => [['content' => 'Similar']]],
       'inner_hits' => [
-        'chunk_0' => ['hits' => ['hits' => [['fields' => [$fieldPrefix => [['content' => ['Similar']]]]]]]],
+        'chunk_0' => ['hits' => ['hits' => [['_nested' => ['field' => $fieldPrefix, 'offset' => 0]]]]],
       ],
     ];
   }

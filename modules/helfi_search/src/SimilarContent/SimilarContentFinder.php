@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\helfi_search\SimilarContent;
 
+use Drupal\Component\Utility\Unicode;
 use Drupal\Core\Database\Connection;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\helfi_platform_config\MultisiteSearch;
@@ -47,6 +48,11 @@ final class SimilarContentFinder implements SimilarContentFinderInterface {
    * Prefix of the inner hits name of a chunk.
    */
   private const string INNER_HITS_PREFIX = 'chunk_';
+
+  /**
+   * Maximum characters of chunks what is shown before and after a match.
+   */
+  private const int CONTEXT_LENGTH = 100;
 
   public function __construct(
     private readonly Connection $database,
@@ -95,9 +101,9 @@ final class SimilarContentFinder implements SimilarContentFinderInterface {
     // https://www.elastic.co/docs/solutions/search/vector/knn#_search_multiple_knn_fields
     $fieldPrefix = $model->fieldPrefix();
     $knn = [];
-    $snippets = [];
+    $chunks = [];
     foreach (array_values($rows) as $delta => $row) {
-      $snippets[self::INNER_HITS_PREFIX . $delta] = (string) $row->snippet;
+      $chunks[] = (string) $row->snippet;
       $knn[] = [
         'field' => $fieldPrefix . '.vector',
         'query_vector' => Vector::unpack($row->vector),
@@ -106,11 +112,10 @@ final class SimilarContentFinder implements SimilarContentFinderInterface {
         // Raw cosine similarity floor.
         'similarity' => self::SIMILARITY_THRESHOLD,
         'filter' => $filter,
-        // Return the closest chunk of each hit under a unique name.
+        // Return the position of the closest chunk under a unique name.
         'inner_hits' => [
           'name' => self::INNER_HITS_PREFIX . $delta,
           '_source' => FALSE,
-          'fields' => [$fieldPrefix . '.content'],
           'size' => 1,
         ],
       ];
@@ -125,11 +130,11 @@ final class SimilarContentFinder implements SimilarContentFinderInterface {
           'label',
           'url',
           'instance',
-          'markdown',
           'entity_type',
           'entity_bundle',
           'published_at',
           'changed',
+          $fieldPrefix . '.content',
         ],
       ],
     ]);
@@ -137,7 +142,7 @@ final class SimilarContentFinder implements SimilarContentFinderInterface {
 
     $documents = [];
     foreach ($response->asArray()['hits']['hits'] ?? [] as $hit) {
-      $matches = $this->matches($hit, $snippets, $fieldPrefix);
+      $matches = $this->matches($hit, $chunks, $fieldPrefix);
 
       // Skip documents without chunks above the similarity floor.
       if (!$matches) {
@@ -154,43 +159,61 @@ final class SimilarContentFinder implements SimilarContentFinderInterface {
    *
    * @param array<string, mixed> $hit
    *   The hit.
-   * @param array<string, string> $snippets
-   *   The chunk snippets of the entity keyed by inner hits name.
+   * @param list<string> $chunks
+   *   The chunks of the entity.
    * @param string $fieldPrefix
    *   The embeddings field of the model.
    *
-   * @return list<array{source: string, target: string}>
-   *   The matching snippets.
+   * @return list<SimilarMatch>
+   *   The matching chunks with the chunks before and after them.
    */
-  private function matches(array $hit, array $snippets, string $fieldPrefix): array {
+  private function matches(array $hit, array $chunks, string $fieldPrefix): array {
+    $hitChunks = [];
+    foreach ($hit['_source'][$fieldPrefix] ?? [] as $hitChunk) {
+      $hitChunks[] = is_string($hitChunk['content'] ?? NULL) ? $hitChunk['content'] : '';
+    }
+
     $matches = [];
+    foreach ($chunks as $delta => $chunk) {
+      $offset = $hit['inner_hits'][self::INNER_HITS_PREFIX . $delta]['hits']['hits'][0]['_nested']['offset'] ?? NULL;
 
-    foreach ($hit['inner_hits'] ?? [] as $name => $group) {
-      $target = $group['hits']['hits'][0]['fields'][$fieldPrefix][0]['content'][0] ?? '';
-      $source = $snippets[$name] ?? '';
-
-      // Skip clauses that did not return the hit.
-      if (!is_string($target) || $target === '' || $source === '') {
+      // Skip chunks that did not return the hit.
+      if (!is_int($offset) || ($hitChunks[$offset] ?? '') === '' || $chunk === '') {
         continue;
       }
-      $matches[] = ['source' => $source, 'target' => $target];
+      $matches[] = [
+        'source' => self::context($chunks, $delta),
+        'target' => self::context($hitChunks, $offset),
+      ];
     }
 
     return $matches;
   }
 
   /**
-   * {@inheritdoc}
+   * Gets a chunk and parts of the surrounding chunks.
+   *
+   * @param list<string> $chunks
+   *   The chunks of a page.
+   * @param int $delta
+   *   The position of the chunk.
+   *
+   * @return SimilarChunks
+   *   The chunks.
    */
-  public function getMarkdown(ContentEntityInterface $entity): ?string {
-    $query = $this->database->select(self::DOCUMENT_TABLE, 'd')
-      ->fields('d', ['markdown']);
+  private static function context(array $chunks, int $delta): array {
+    $before = $chunks[$delta - 1] ?? '';
 
-    $markdown = self::keyCondition($query, $entity)
-      ->execute()
-      ->fetchField();
+    // Keep the whole words from the end of the chunk before.
+    if (mb_strlen($before) > self::CONTEXT_LENGTH) {
+      $before = '…' . preg_replace('/^\S*\s+/u', '', mb_substr($before, -self::CONTEXT_LENGTH));
+    }
 
-    return is_string($markdown) ? $markdown : NULL;
+    return [
+      'before' => $before,
+      'match' => $chunks[$delta],
+      'after' => Unicode::truncate($chunks[$delta + 1] ?? '', self::CONTEXT_LENGTH, TRUE, TRUE),
+    ];
   }
 
 }
