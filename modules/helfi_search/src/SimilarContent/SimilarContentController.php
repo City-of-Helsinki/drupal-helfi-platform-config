@@ -131,7 +131,7 @@ final class SimilarContentController extends ControllerBase {
    *   The document.
    *
    * @return array<string, mixed>
-   *   The document label, url, content and metadata.
+   *   The document label, url, content, metadata and matching snippets.
    */
   private function item(SimilarDocument $document): array {
     return [
@@ -142,6 +142,7 @@ final class SimilarContentController extends ControllerBase {
       'type' => $this->bundleLabel($document->entityType, $document->bundle),
       'published' => $document->published ? $this->dateFormatter->format($document->published, 'custom', 'j.n.Y') : NULL,
       'changed' => $document->changed ? $this->dateFormatter->format($document->changed, 'custom', 'j.n.Y') : NULL,
+      'matches' => $document->matches,
     ];
   }
 

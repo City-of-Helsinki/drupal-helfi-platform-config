@@ -7,7 +7,9 @@
  * - page: The current page.
  * - documents: List of similar pages.
  *
- * Each page has a label, url, content, instance, type, published and changed.
+ * Each page has a label, url, content, instance, type, published, changed
+ * and matches. Each match pairs a snippet of the current page with the
+ * closest snippet of the similar page.
  */
 #}
 {% import _self as similar %}
@@ -48,14 +50,14 @@
     <div class="helfi-dialog__column">
       <div class="similar-content__content">
         {{ similar.header('Current page'|t({}, {'context': 'Helfi search'}), page) }}
-        <div class="similar-content__text">{{ page.content }}</div>
+        <div class="similar-content__text" data-similar-content-page>{{ page.content }}</div>
       </div>
       {% if edit_url %}
         {{ link('Go to edit page (opens in a new tab)' | t({}, {'context': 'Helfi search'}), edit_url, { target: '_blank', class: ['similar-content__link'] }) }}
       {% endif %}
     </div>
     {% for document in documents %}
-      <section class="helfi-dialog__column" role="tabpanel" data-similar-content-panel="{{ loop.index0 }}"{{ loop.first ? '' : ' hidden' }}>
+      <section class="helfi-dialog__column" role="tabpanel" data-similar-content-panel="{{ loop.index0 }}" data-similar-content-matches="{{ document.matches|json_encode }}"{{ loop.first ? '' : ' hidden' }}>
         <div class="similar-content__content">
           {{ similar.header('Comparison page'|t({}, {'context': 'Helfi search'}), document, 'comparison') }}
           <div class="similar-content__text">{{ document.content }}</div>
