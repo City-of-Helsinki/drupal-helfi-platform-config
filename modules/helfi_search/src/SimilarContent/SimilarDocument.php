@@ -12,6 +12,13 @@ use Drupal\Core\Entity\EntityChangedInterface;
  */
 final readonly class SimilarDocument {
 
+  /**
+   * Constructs a new document.
+   *
+   * @param list<array{source: string, target: string}> $matches
+   *   Snippets of the compared page paired with the closest snippets of this
+   *   document.
+   */
   public function __construct(
     public string $id,
     public string $label,
@@ -22,6 +29,7 @@ final readonly class SimilarDocument {
     public string $bundle = '',
     public ?int $published = NULL,
     public ?int $changed = NULL,
+    public array $matches = [],
   ) {
   }
 
@@ -30,8 +38,10 @@ final readonly class SimilarDocument {
    *
    * @param array<string, mixed> $hit
    *   The hit.
+   * @param list<array{source: string, target: string}> $matches
+   *   The matching snippets.
    */
-  public static function fromHit(array $hit): self {
+  public static function fromHit(array $hit, array $matches = []): self {
     $source = is_array($hit['_source'] ?? NULL) ? $hit['_source'] : [];
 
     return new self(
@@ -44,6 +54,7 @@ final readonly class SimilarDocument {
       bundle: self::firstString($source['entity_bundle'] ?? NULL),
       published: self::timestamp($source['published_at'] ?? NULL),
       changed: self::timestamp($source['changed'] ?? NULL),
+      matches: $matches,
     );
   }
 

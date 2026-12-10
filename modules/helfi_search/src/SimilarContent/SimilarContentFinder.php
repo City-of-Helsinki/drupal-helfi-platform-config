@@ -43,6 +43,11 @@ final class SimilarContentFinder implements SimilarContentFinderInterface {
    */
   private const array EXCLUDED_BUNDLES = ['news_item', 'news_article'];
 
+  /**
+   * Prefix of the inner hits name of a chunk.
+   */
+  private const string INNER_HITS_PREFIX = 'chunk_';
+
   public function __construct(
     private readonly Connection $database,
     private readonly MultisiteSearch $multisiteSearch,
@@ -56,16 +61,15 @@ final class SimilarContentFinder implements SimilarContentFinderInterface {
    */
   public function findSimilar(ContentEntityInterface $entity, EmbeddingModel $model = EmbeddingModel::DEFAULT, int $size = self::SIZE): array {
     $query = $this->database->select(self::CHUNK_TABLE, 'c')
-      ->fields('c', ['vector']);
+      ->fields('c', ['vector', 'snippet']);
 
     $rows = self::keyCondition($query, $entity)
       ->condition('model', $model->value)
       ->orderBy('delta')
       ->execute()
-      ->fetchCol();
+      ->fetchAll();
 
-    $vectors = array_values(array_map(Vector::unpack(...), $rows));
-    if (!$vectors) {
+    if (!$rows) {
       return [];
     }
 
@@ -89,15 +93,28 @@ final class SimilarContentFinder implements SimilarContentFinderInterface {
     // single hit list and sums the scores of a document that several clauses
     // return, so the result is ranked by overall similarity to the entity.
     // https://www.elastic.co/docs/solutions/search/vector/knn#_search_multiple_knn_fields
-    $knn = array_map(static fn (array $vector): array => [
-      'field' => $model->fieldPrefix() . '.vector',
-      'query_vector' => $vector,
-      'k' => $size,
-      'num_candidates' => max(self::NUM_CANDIDATES, $size),
-      // Raw cosine similarity floor.
-      'similarity' => self::SIMILARITY_THRESHOLD,
-      'filter' => $filter,
-    ], $vectors);
+    $fieldPrefix = $model->fieldPrefix();
+    $knn = [];
+    $snippets = [];
+    foreach (array_values($rows) as $delta => $row) {
+      $snippets[self::INNER_HITS_PREFIX . $delta] = (string) $row->snippet;
+      $knn[] = [
+        'field' => $fieldPrefix . '.vector',
+        'query_vector' => Vector::unpack($row->vector),
+        'k' => $size,
+        'num_candidates' => max(self::NUM_CANDIDATES, $size),
+        // Raw cosine similarity floor.
+        'similarity' => self::SIMILARITY_THRESHOLD,
+        'filter' => $filter,
+        // Return the closest chunk of each hit under a unique name.
+        'inner_hits' => [
+          'name' => self::INNER_HITS_PREFIX . $delta,
+          '_source' => FALSE,
+          'fields' => [$fieldPrefix . '.content'],
+          'size' => 1,
+        ],
+      ];
+    }
 
     $response = $this->elasticClient->search([
       'index' => QueryBuilder::EMBEDDINGS_INDEX,
@@ -118,10 +135,48 @@ final class SimilarContentFinder implements SimilarContentFinderInterface {
     ]);
     assert($response instanceof Elasticsearch);
 
-    return array_map(
-      SimilarDocument::fromHit(...),
-      array_values($response->asArray()['hits']['hits'] ?? []),
-    );
+    $documents = [];
+    foreach ($response->asArray()['hits']['hits'] ?? [] as $hit) {
+      $matches = $this->matches($hit, $snippets, $fieldPrefix);
+
+      // Skip documents without chunks above the similarity floor.
+      if (!$matches) {
+        continue;
+      }
+      $documents[] = SimilarDocument::fromHit($hit, $matches);
+    }
+
+    return $documents;
+  }
+
+  /**
+   * Pairs the chunks of the entity with the closest chunks of a hit.
+   *
+   * @param array<string, mixed> $hit
+   *   The hit.
+   * @param array<string, string> $snippets
+   *   The chunk snippets of the entity keyed by inner hits name.
+   * @param string $fieldPrefix
+   *   The embeddings field of the model.
+   *
+   * @return list<array{source: string, target: string}>
+   *   The matching snippets.
+   */
+  private function matches(array $hit, array $snippets, string $fieldPrefix): array {
+    $matches = [];
+
+    foreach ($hit['inner_hits'] ?? [] as $name => $group) {
+      $target = $group['hits']['hits'][0]['fields'][$fieldPrefix][0]['content'][0] ?? '';
+      $source = $snippets[$name] ?? '';
+
+      // Skip clauses that did not return the hit.
+      if (!is_string($target) || $target === '' || $source === '') {
+        continue;
+      }
+      $matches[] = ['source' => $source, 'target' => $target];
+    }
+
+    return $matches;
   }
 
   /**
