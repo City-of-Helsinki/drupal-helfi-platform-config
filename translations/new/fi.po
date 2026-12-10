@@ -519,6 +519,10 @@ msgctxt "Image viewer"
 msgid "Image information"
 msgstr "Kuvan tiedot"
 
+msgctxt "Image viewer"
+msgid "Zoom level @level"
+msgstr "Suurennustaso @level"
+
 msgctxt "Location autocomplete"
 msgid "Type @count or more characters for results"
 msgstr "Kirjoita @count tai enemmän kirjainta nähdäksesi tuloksia"

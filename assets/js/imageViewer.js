@@ -18,6 +18,8 @@ import Panzoom from '@panzoom/panzoom';
   const SCALE_TOLERANCE = 0.01;
   // Drag resistance past the pan limit, lower values resist more.
   const OVERSCROLL_RESISTANCE = 0.55;
+  // Pointer movement in pixels that still counts as a click.
+  const CLICK_TOLERANCE = 5;
 
   // Skip zoom and pan animations for users who prefer reduced motion.
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -42,6 +44,8 @@ import Panzoom from '@panzoom/panzoom';
   let panzoom;
   let opener;
   let status;
+  let announcer;
+  let pointerStart;
   let stage;
   let dragging = false;
   let maxScale = MAX_SCALE;
@@ -203,11 +207,30 @@ import Panzoom from '@panzoom/panzoom';
    * Zoom to a whole zoom level.
    */
   const zoomToLevel = (zoomLevel) => {
-    if (zoomLevel <= MIN_SCALE) {
+    const target = Math.min(Math.max(zoomLevel, MIN_SCALE), MAX_SCALE);
+    announcer.textContent = Drupal.t('Zoom level @level', { '@level': `${target}×` }, { context: 'Image viewer' });
+
+    if (target === MIN_SCALE) {
       panzoom.reset({ animate: !reducedMotion.matches });
       return;
     }
-    panzoom.zoom(toScale(Math.min(zoomLevel, MAX_SCALE)), { animate: !reducedMotion.matches });
+    panzoom.zoom(toScale(target), { animate: !reducedMotion.matches });
+  };
+
+  /**
+   * Center the zoomed image to the clicked point.
+   */
+  const onStageClick = (event) => {
+    if (!panzoom || !pointerStart) return;
+
+    const scale = panzoom.getScale();
+    const moved = Math.hypot(event.clientX - pointerStart.x, event.clientY - pointerStart.y);
+    if (scale <= MIN_SCALE + SCALE_TOLERANCE || moved > CLICK_TOLERANCE) return;
+
+    const rect = stage.getBoundingClientRect();
+    const dx = rect.left + rect.width / 2 - event.clientX;
+    const dy = rect.top + rect.height / 2 - event.clientY;
+    panzoom.pan(dx / scale, dy / scale, { animate: !reducedMotion.matches, relative: true });
   };
 
   /**
@@ -266,6 +289,7 @@ import Panzoom from '@panzoom/panzoom';
         <img class="image-viewer__image" alt="">
         <div class="image-viewer__status" role="status"></div>
       </div>
+      <div class="visually-hidden" role="status"></div>
       <div class="image-viewer__info" id="image-viewer-info" hidden>
         <p class="image-viewer__caption"></p>
       </div>
@@ -283,6 +307,7 @@ import Panzoom from '@panzoom/panzoom';
     infoButton = dialog.querySelector('.image-viewer__button--info');
     bottomBar = dialog.querySelector('.image-viewer__bar--bottom');
     status = dialog.querySelector('.image-viewer__status');
+    announcer = dialog.querySelector('.visually-hidden[role="status"]');
     level = dialog.querySelector('.image-viewer__level');
     zoomInButton = dialog.querySelector('.image-viewer__button--zoom-in');
     zoomOutButton = dialog.querySelector('.image-viewer__button--zoom-out');
@@ -305,6 +330,10 @@ import Panzoom from '@panzoom/panzoom';
 
     dialog.querySelector('.image-viewer__button--close').addEventListener('click', () => dialog.close());
     stage.addEventListener('wheel', onWheel, { passive: false });
+    stage.addEventListener('pointerdown', (event) => {
+      pointerStart = { x: event.clientX, y: event.clientY };
+    });
+    stage.addEventListener('click', onStageClick);
     image.addEventListener('panzoomchange', updateControls);
     // Animate only corrections that follow a button or key press.
     image.addEventListener('panzoomchange', (event) => constrainPan(!event.detail.originalEvent));
@@ -348,6 +377,7 @@ import Panzoom from '@panzoom/panzoom';
     bottomBar.hidden = !parts.length;
     info.hidden = true;
     infoButton.setAttribute('aria-expanded', 'false');
+    announcer.textContent = '';
 
     document.documentElement.style.overflow = 'hidden';
     dialog.showModal();

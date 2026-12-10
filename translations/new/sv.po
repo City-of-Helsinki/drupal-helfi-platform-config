@@ -63,6 +63,10 @@ msgctxt "Image viewer"
 msgid "Image information"
 msgstr "Bildinformation"
 
+msgctxt "Image viewer"
+msgid "Zoom level @level"
+msgstr "Zoomnivå @level"
+
 msgctxt "Location autocomplete"
 msgid "Type @count or more characters for results"
 msgstr "Skriv @count eller fler tecken för att se resultat"
