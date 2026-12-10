@@ -86,6 +86,7 @@ final class SimilarContentNotificationProvider implements EntityNotificationProv
             'data-dialog-type' => 'modal',
             'data-dialog-options' => Json::encode([
               'width' => '90%',
+              'maxHeight' => '100%',
               'classes' => [
                 'ui-dialog' => 'helfi-dialog',
                 'ui-dialog-titlebar' => 'helfi-dialog__header',
