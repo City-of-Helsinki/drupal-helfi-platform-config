@@ -60,7 +60,7 @@ class SimilarContentFinderTest extends KernelTestBase {
     $this->fillChunks($entity, [
       new Chunk(text: 'First', snippet: 'First chunk'),
       new Chunk(text: 'Second', snippet: 'Second chunk'),
-      new Chunk(text: 'Third', snippet: 'Third chunk with enough words to be cut after the fifty characters.'),
+      new Chunk(text: 'Third', snippet: 'Third chunk lorem ipsum dolor sit amet, consectetur adipiscing elit. Pellentesque feugiat pretium lacus, vel aliquam mauris.'),
     ]);
 
     $fieldPrefix = EmbeddingModel::DEFAULT->fieldPrefix();
@@ -81,7 +81,7 @@ class SimilarContentFinderTest extends KernelTestBase {
                 '_id' => 'entity:node/1:en',
                 '_source' => [
                   $fieldPrefix => [
-                    ['content' => 'Before chunk with enough words to be cut before the fifty characters.'],
+                    ['content' => 'Lorem ipsum dolor sit amet, consectetur adipiscing elit. Pellentesque feugiat pretium lacus, vel aliquam mauris vivamus.'],
                     ['content' => 'Matching'],
                     ['content' => 'After'],
                   ],
@@ -118,7 +118,7 @@ class SimilarContentFinderTest extends KernelTestBase {
         ],
         'target' => [
           'before' => '',
-          'match' => 'Before chunk with enough words to be cut before the fifty characters.',
+          'match' => 'Lorem ipsum dolor sit amet, consectetur adipiscing elit. Pellentesque feugiat pretium lacus, vel aliquam mauris vivamus.',
           'after' => 'Matching',
         ],
       ],
@@ -126,10 +126,10 @@ class SimilarContentFinderTest extends KernelTestBase {
         'source' => [
           'before' => 'First chunk',
           'match' => 'Second chunk',
-          'after' => 'Third chunk with enough words to be cut after the…',
+          'after' => 'Third chunk lorem ipsum dolor sit amet, consectetur adipiscing elit. Pellentesque feugiat pretium…',
         ],
         'target' => [
-          'before' => '…words to be cut before the fifty characters.',
+          'before' => '…amet, consectetur adipiscing elit. Pellentesque feugiat pretium lacus, vel aliquam mauris vivamus.',
           'match' => 'Matching',
           'after' => 'After',
         ],
