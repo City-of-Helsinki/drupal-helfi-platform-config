@@ -259,7 +259,7 @@ export default class aiToneCheckUi extends Plugin {
 		} else {
 			// Show the original text without the suggestion column.
 			element = this._comparisonElement();
-			element.querySelector('.ai-tone__column--suggestion').remove();
+			element.querySelector('[data-pane="comparison-suggestion"]').closest('.helfi-dialog__column').remove();
 			element.querySelector('[data-pane="comparison-original"]').innerHTML = section.original;
 			const message = document.createElement('span');
 			message.className = 'ai-tone__decision';
