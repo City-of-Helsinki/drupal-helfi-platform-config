@@ -32,7 +32,7 @@ final class SimilarContentController extends ControllerBase {
   private array $documents = [];
 
   public function __construct(
-    private readonly SimilarContentFinderInterface $finder,
+    private readonly SimilarContentFinder $finder,
     private readonly EnvironmentResolverInterface $environmentResolver,
     private readonly DateFormatterInterface $dateFormatter,
     private readonly EntityTypeBundleInfoInterface $bundleInfo,

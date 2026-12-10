@@ -13,7 +13,7 @@ use Drupal\Core\Url;
 use Drupal\Core\Utility\Error;
 use Drupal\helfi_platform_config\EntityNotifications\EntityNotification;
 use Drupal\helfi_platform_config\EntityNotifications\EntityNotificationProviderInterface;
-use Drupal\helfi_search\SimilarContent\SimilarContentFinderInterface;
+use Drupal\helfi_search\SimilarContent\SimilarContentFinder;
 use Elastic\Elasticsearch\Exception\ElasticsearchException;
 use Elastic\Transport\Exception\TransportException;
 use Psr\Log\LoggerInterface;
@@ -33,7 +33,7 @@ final class SimilarContentNotificationProvider implements EntityNotificationProv
   private const int MAX_AGE = 300;
 
   public function __construct(
-    private readonly SimilarContentFinderInterface $finder,
+    private readonly SimilarContentFinder $finder,
     #[Autowire(service: 'logger.channel.helfi_search')]
     private readonly LoggerInterface $logger,
     #[Autowire(service: 'current_user')]

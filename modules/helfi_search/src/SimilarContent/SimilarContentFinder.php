@@ -20,7 +20,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 /**
  * Finds content that is similar to an entity.
  */
-final class SimilarContentFinder implements SimilarContentFinderInterface {
+final class SimilarContentFinder {
 
   use DocumentKeyTrait;
 
@@ -63,7 +63,20 @@ final class SimilarContentFinder implements SimilarContentFinderInterface {
   }
 
   /**
-   * {@inheritdoc}
+   * Finds documents that have chunks similar to the entity's chunks.
+   *
+   * @param \Drupal\Core\Entity\ContentEntityInterface $entity
+   *   The entity to compare.
+   * @param \Drupal\helfi_search\EmbeddingModel $model
+   *   The model the chunks were embedded with.
+   * @param int $size
+   *   Maximum number of documents to return.
+   *
+   * @return \Drupal\helfi_search\SimilarContent\SimilarDocument[]
+   *   The similar documents, most similar first.
+   *
+   * @throws \Elastic\Elasticsearch\Exception\ElasticsearchException
+   * @throws \Elastic\Transport\Exception\TransportException
    */
   public function findSimilar(ContentEntityInterface $entity, EmbeddingModel $model = EmbeddingModel::DEFAULT, int $size = self::SIZE): array {
     $query = $this->database->select(self::CHUNK_TABLE, 'c')
