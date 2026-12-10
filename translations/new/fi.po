@@ -515,6 +515,10 @@ msgctxt "Image viewer"
 msgid "The image could not be loaded."
 msgstr "Kuvan lataaminen epäonnistui."
 
+msgctxt "Image viewer"
+msgid "Image information"
+msgstr "Kuvan tiedot"
+
 msgctxt "Location autocomplete"
 msgid "Type @count or more characters for results"
 msgstr "Kirjoita @count tai enemmän kirjainta nähdäksesi tuloksia"

@@ -33,6 +33,9 @@ import Panzoom from '@panzoom/panzoom';
   let dialog;
   let image;
   let caption;
+  let info;
+  let infoButton;
+  let bottomBar;
   let level;
   let zoomInButton;
   let zoomOutButton;
@@ -262,14 +265,22 @@ import Panzoom from '@panzoom/panzoom';
         <img class="image-viewer__image" alt="">
         <div class="image-viewer__status" role="status"></div>
       </div>
-      <div class="image-viewer__bar image-viewer__bar--bottom">
+      <div class="image-viewer__info" id="image-viewer-info" hidden>
         <p class="image-viewer__caption"></p>
+      </div>
+      <div class="image-viewer__bar image-viewer__bar--bottom">
+        <button type="button" class="image-viewer__button image-viewer__button--info" aria-expanded="false" aria-controls="image-viewer-info">
+          <span class="visually-hidden">${Drupal.t('Image information', {}, { context: 'Image viewer' })}</span>
+        </button>
       </div>
     `;
 
     stage = dialog.querySelector('.image-viewer__stage');
     image = dialog.querySelector('.image-viewer__image');
     caption = dialog.querySelector('.image-viewer__caption');
+    info = dialog.querySelector('.image-viewer__info');
+    infoButton = dialog.querySelector('.image-viewer__button--info');
+    bottomBar = dialog.querySelector('.image-viewer__bar--bottom');
     status = dialog.querySelector('.image-viewer__status');
     level = dialog.querySelector('.image-viewer__level');
     zoomInButton = dialog.querySelector('.image-viewer__button--zoom-in');
@@ -283,6 +294,12 @@ import Panzoom from '@panzoom/panzoom';
     zoomOutButton.addEventListener('click', () => {
       if (isDisabled(zoomOutButton)) return;
       zoomToLevel(Math.ceil(toLevel(panzoom.getScale()) - SCALE_TOLERANCE) - 1);
+    });
+
+    infoButton.addEventListener('click', () => {
+      const expanded = infoButton.getAttribute('aria-expanded') !== 'true';
+      infoButton.setAttribute('aria-expanded', String(expanded));
+      info.hidden = !expanded;
     });
 
     dialog.querySelector('.image-viewer__button--close').addEventListener('click', () => dialog.close());
@@ -326,7 +343,10 @@ import Panzoom from '@panzoom/panzoom';
       Boolean,
     );
     caption.textContent = parts.join(' ');
-    caption.hidden = !parts.length;
+    // Hide the info button when there is no caption or photographer.
+    bottomBar.hidden = !parts.length;
+    info.hidden = true;
+    infoButton.setAttribute('aria-expanded', 'false');
 
     document.documentElement.style.overflow = 'hidden';
     dialog.showModal();
