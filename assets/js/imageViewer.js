@@ -247,6 +247,7 @@ import Panzoom from '@panzoom/panzoom';
   const createDialog = () => {
     dialog = document.createElement('dialog');
     dialog.className = 'image-viewer__dialog';
+    dialog.tabIndex = -1;
     dialog.setAttribute('aria-label', Drupal.t('Image viewer', {}, { context: 'Image viewer' }));
     dialog.innerHTML = `
       <div class="image-viewer__bar image-viewer__bar--top">
@@ -350,6 +351,7 @@ import Panzoom from '@panzoom/panzoom';
 
     document.documentElement.style.overflow = 'hidden';
     dialog.showModal();
+    dialog.focus();
 
     maxScale = MAX_SCALE;
     panzoom = Panzoom(image, {
