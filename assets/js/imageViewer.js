@@ -3,7 +3,7 @@ import Panzoom from '@panzoom/panzoom';
 ((Drupal, once) => {
   // Smallest zoom level as a multiplier of the image size.
   const MIN_SCALE = 1;
-  // Largest zoom level as a multiplier of the image size.
+  // Largest zoom level as a multiplier of the size that fills the screen.
   const MAX_SCALE = 4;
   // Pixels the view moves per arrow key press.
   const PAN_STEP = 50;
@@ -16,6 +16,8 @@ import Panzoom from '@panzoom/panzoom';
   // For example, 0.01 means 3.0009× is treated as 3× when handling zoom buttons
   // and panning. The actual zoom level stays unchanged.
   const SCALE_TOLERANCE = 0.01;
+  // Drag resistance past the pan limit, lower values resist more.
+  const OVERSCROLL_RESISTANCE = 0.55;
 
   // Move the view in the arrow direction.
   const PAN_KEYS = {
@@ -35,6 +37,8 @@ import Panzoom from '@panzoom/panzoom';
   let opener;
   let status;
   let stage;
+  let dragging = false;
+  let maxScale = MAX_SCALE;
 
   /**
    * Show or hide the loading spinner.
@@ -53,6 +57,7 @@ import Panzoom from '@panzoom/panzoom';
     if (!dialog.open) return;
     setLoading(false);
     image.style.removeProperty('visibility');
+    updateMaxScale();
   };
 
   /**
@@ -69,15 +74,41 @@ import Panzoom from '@panzoom/panzoom';
   const isDisabled = (button) => button.getAttribute('aria-disabled') === 'true';
 
   /**
+   * Convert a zoom level to an image scale.
+   */
+  const toScale = (zoomLevel) => MIN_SCALE + ((zoomLevel - MIN_SCALE) * (maxScale - MIN_SCALE)) / (MAX_SCALE - MIN_SCALE);
+
+  /**
+   * Convert an image scale to a zoom level.
+   */
+  const toLevel = (scale) => MIN_SCALE + ((scale - MIN_SCALE) * (MAX_SCALE - MIN_SCALE)) / (maxScale - MIN_SCALE);
+
+  /**
    * Update the zoom level and button states.
    */
   const updateControls = () => {
     if (!panzoom) return;
 
-    const scale = panzoom.getScale();
-    level.textContent = `${Math.round(scale * 10) / 10}×`;
-    zoomOutButton.setAttribute('aria-disabled', String(scale <= MIN_SCALE + SCALE_TOLERANCE));
-    zoomInButton.setAttribute('aria-disabled', String(scale >= MAX_SCALE - SCALE_TOLERANCE));
+    const zoomLevel = toLevel(panzoom.getScale());
+    level.textContent = `${Math.round(zoomLevel * 10) / 10}×`;
+    zoomOutButton.setAttribute('aria-disabled', String(zoomLevel <= MIN_SCALE + SCALE_TOLERANCE));
+    zoomInButton.setAttribute('aria-disabled', String(zoomLevel >= MAX_SCALE - SCALE_TOLERANCE));
+  };
+
+  /**
+   * Set the largest zoom relative to the size that fills the screen.
+   */
+  const updateMaxScale = () => {
+    if (!panzoom || !image.complete || !image.offsetWidth) return;
+
+    const barHeight = dialog.querySelector('.image-viewer__bar--top').offsetHeight;
+    const fillScale = Math.max(
+      stage.clientWidth / image.offsetWidth,
+      (stage.clientHeight - 2 * barHeight) / image.offsetHeight,
+    );
+    maxScale = MAX_SCALE * Math.max(MIN_SCALE, fillScale);
+    panzoom.setOptions({ maxScale });
+    updateControls();
   };
 
   /**
@@ -133,10 +164,15 @@ import Panzoom from '@panzoom/panzoom';
     panzoom.pan(pan.x, pan.y, { animate });
   };
 
-    if (clampedX !== x || clampedY !== y) {
-      // Animate only corrections that follow a button or key press.
-      panzoom.pan(clampedX, clampedY, { animate: !event?.detail?.originalEvent });
-    }
+  /**
+   * Spring the image back within the pan limit after a drag.
+   */
+  const onDragEnd = () => {
+    // Wait for the last drag frame to render.
+    requestAnimationFrame(() => {
+      dragging = false;
+      constrainPan(true);
+    });
   };
 
   /**
@@ -159,12 +195,12 @@ import Panzoom from '@panzoom/panzoom';
   /**
    * Zoom to a whole zoom level.
    */
-  const zoomToLevel = (scale) => {
-    if (scale <= MIN_SCALE) {
+  const zoomToLevel = (zoomLevel) => {
+    if (zoomLevel <= MIN_SCALE) {
       panzoom.reset({ animate: true });
       return;
     }
-    panzoom.zoom(Math.min(scale, MAX_SCALE), { animate: true });
+    panzoom.zoom(toScale(Math.min(zoomLevel, MAX_SCALE)), { animate: true });
   };
 
   /**
@@ -191,6 +227,7 @@ import Panzoom from '@panzoom/panzoom';
     panzoom?.reset({ animate: false });
     panzoom?.destroy();
     panzoom = null;
+    dragging = false;
     image.removeAttribute('src');
     setLoading(false);
     document.documentElement.style.removeProperty('overflow');
@@ -236,19 +273,27 @@ import Panzoom from '@panzoom/panzoom';
 
     zoomInButton.addEventListener('click', () => {
       if (isDisabled(zoomInButton)) return;
-      zoomToLevel(Math.floor(panzoom.getScale() + SCALE_TOLERANCE) + 1);
+      zoomToLevel(Math.floor(toLevel(panzoom.getScale()) + SCALE_TOLERANCE) + 1);
     });
 
     zoomOutButton.addEventListener('click', () => {
       if (isDisabled(zoomOutButton)) return;
-      zoomToLevel(Math.ceil(panzoom.getScale() - SCALE_TOLERANCE) - 1);
+      zoomToLevel(Math.ceil(toLevel(panzoom.getScale()) - SCALE_TOLERANCE) - 1);
     });
 
     dialog.querySelector('.image-viewer__button--close').addEventListener('click', () => dialog.close());
     stage.addEventListener('wheel', onWheel, { passive: false });
     image.addEventListener('panzoomchange', updateControls);
-    image.addEventListener('panzoomchange', constrainPan);
-    window.addEventListener('resize', () => constrainPan());
+    // Animate only corrections that follow a button or key press.
+    image.addEventListener('panzoomchange', (event) => constrainPan(!event.detail.originalEvent));
+    image.addEventListener('panzoomstart', () => {
+      dragging = true;
+    });
+    image.addEventListener('panzoomend', onDragEnd);
+    window.addEventListener('resize', () => {
+      updateMaxScale();
+      constrainPan(false);
+    });
     image.addEventListener('load', onImageLoad);
     image.addEventListener('error', onImageError);
     dialog.addEventListener('keydown', onKeydown);
@@ -282,11 +327,13 @@ import Panzoom from '@panzoom/panzoom';
     document.documentElement.style.overflow = 'hidden';
     dialog.showModal();
 
+    maxScale = MAX_SCALE;
     panzoom = Panzoom(image, {
       canvas: true,
-      maxScale: MAX_SCALE,
+      maxScale,
       minScale: MIN_SCALE,
       panOnlyWhenZoomed: true,
+      setTransform,
     });
     updateControls();
   };
