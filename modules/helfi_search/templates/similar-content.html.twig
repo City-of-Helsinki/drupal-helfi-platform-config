@@ -1,15 +1,15 @@
 {#
 /**
  * @file
- * Side-by-side view of a page and similar pages.
+ * Compares the current page with the comparison pages side by side.
  *
  * Available variables:
  * - page: The current page.
- * - documents: List of similar pages.
+ * - documents: List of comparison pages.
  *
- * Each page has a label, url, content, instance, type, published, changed
- * and matches. Each match pairs a snippet of the current page with the
- * closest snippet of the similar page.
+ * Each page has a label, url, instance, type, published and changed meta data.
+ * The content comparison has a list of matching chunks with parts of the chunks
+ * surrounding them.
  */
 #}
 {% import _self as similar %}
@@ -38,6 +38,19 @@
   {% endif %}
 {% endmacro %}
 
+{# Render the matching chunk between the chunks before and after it. #}
+{% macro chunks(chunks) %}
+  <div class="similar-content__match">
+    {% if chunks.before %}
+      <p>{{ chunks.before }}</p>
+    {% endif %}
+    <p><mark class="similar-content__mark">{{ chunks.match }}</mark></p>
+    {% if chunks.after %}
+      <p>{{ chunks.after }}</p>
+    {% endif %}
+  </div>
+{% endmacro %}
+
 <div class="helfi-dialog__layout similar-content" data-similar-content>
   {% if documents %}
     <nav class="helfi-dialog__nav" role="tablist" aria-orientation="vertical">
@@ -45,29 +58,39 @@
         <button type="button" class="helfi-dialog__nav-link{{ loop.first ? ' helfi-dialog__nav-link--active' }}" role="tab" data-similar-content-tab="{{ loop.index0 }}" aria-selected="{{ loop.first ? 'true' : 'false' }}" title="{{ document.label }}">{{ 'Hit #@number'|t({'@number': loop.index}, {'context': 'Helfi search'}) }}</button>
       {% endfor %}
     </nav>
-  {% endif %}
-  <div class="helfi-dialog__columns">
-    <div class="helfi-dialog__column">
-      <div class="similar-content__content">
-        {{ similar.header('Current page'|t({}, {'context': 'Helfi search'}), page) }}
-        <div class="similar-content__text" data-similar-content-page>{{ page.content }}</div>
-      </div>
-      {% if edit_url %}
-        {{ link('Go to edit page (opens in a new tab)' | t({}, {'context': 'Helfi search'}), edit_url, { target: '_blank', class: ['similar-content__link'] }) }}
-      {% endif %}
-    </div>
     {% for document in documents %}
-      <section class="helfi-dialog__column" role="tabpanel" data-similar-content-panel="{{ loop.index0 }}" data-similar-content-matches="{{ document.matches|json_encode }}"{{ loop.first ? '' : ' hidden' }}>
-        <div class="similar-content__content">
-          {{ similar.header('Comparison page'|t({}, {'context': 'Helfi search'}), document, 'comparison') }}
-          <div class="similar-content__text">{{ document.content }}</div>
+      <section class="helfi-dialog__columns similar-content__panel" role="tabpanel" data-similar-content-panel="{{ loop.index0 }}"{{ loop.first ? '' : ' hidden' }}>
+        <div class="helfi-dialog__column">
+          <div class="similar-content__info">
+            {{ similar.header('Current page'|t({}, {'context': 'Helfi search'}), page) }}
+          </div>
+          <div class="similar-content__matches">
+            {% for match in document.matches %}
+              {{ similar.chunks(match.source) }}
+            {% endfor %}
+          </div>
+          {% if edit_url %}
+            {{ link('Go to edit page (opens in a new tab)' | t({}, {'context': 'Helfi search'}), edit_url, { target: '_blank', class: ['similar-content__link'] }) }}
+          {% endif %}
         </div>
-        <a href="{{ document.url }}" class="similar-content__link" target="_blank">{{ 'Go to page (opens in a new tab)' | t({}, {'context': 'Helfi search'}) }}</a>
+        <div class="helfi-dialog__column">
+          <div class="similar-content__info">
+            {{ similar.header('Comparison page'|t({}, {'context': 'Helfi search'}), document, 'comparison') }}
+          </div>
+          <div class="similar-content__matches">
+            {% for match in document.matches %}
+              {{ similar.chunks(match.target) }}
+            {% endfor %}
+          </div>
+          <a href="{{ document.url }}" class="similar-content__link" target="_blank">{{ 'Go to page (opens in a new tab)' | t({}, {'context': 'Helfi search'}) }}</a>
+        </div>
       </section>
-    {% else %}
+    {% endfor %}
+  {% else %}
+    <div class="helfi-dialog__columns">
       <div class="helfi-dialog__column">
         <p>{{ 'No similar content found.'|t({}, {'context': 'Helfi search'}) }}</p>
       </div>
-    {% endfor %}
-  </div>
+    </div>
+  {% endif %}
 </div>

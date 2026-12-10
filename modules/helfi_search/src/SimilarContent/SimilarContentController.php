@@ -58,7 +58,7 @@ final class SimilarContentController extends ControllerBase {
     }
 
     $translation = $entity->getTranslation($langcode);
-    $page = SimilarDocument::fromEntity($translation, $this->activeInstance(), $this->finder->getMarkdown($translation) ?? '');
+    $page = SimilarDocument::fromEntity($translation, $this->activeInstance());
 
     $documents = [];
     foreach ($this->documents($translation) as $document) {
@@ -131,13 +131,12 @@ final class SimilarContentController extends ControllerBase {
    *   The document.
    *
    * @return array<string, mixed>
-   *   The document label, url, content, metadata and matching snippets.
+   *   The document label, url, metadata and matching chunks.
    */
   private function item(SimilarDocument $document): array {
     return [
       'label' => $document->label,
       'url' => $document->url,
-      'content' => ['#markup' => MarkdownRenderer::render($document->markdown)],
       'instance' => $this->instanceLabel($document->instance),
       'type' => $this->bundleLabel($document->entityType, $document->bundle),
       'published' => $document->published ? $this->dateFormatter->format($document->published, 'custom', 'j.n.Y') : NULL,
