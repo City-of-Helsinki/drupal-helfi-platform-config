@@ -81,23 +81,57 @@ import Panzoom from '@panzoom/panzoom';
   };
 
   /**
-   * Keep the image centered at 1× and its edges within the stage when zoomed.
+   * Center the image at 1× and limit the pan when zoomed.
    */
-  const constrainPan = (event) => {
-    if (!panzoom) return;
+  const clampPan = (x, y, scale, elastic = false) => {
+    if (scale <= MIN_SCALE + SCALE_TOLERANCE) return { x: 0, y: 0 };
+
+    const limit = (value, max, size) => {
+      const overshoot = Math.abs(value) - max;
+      if (overshoot <= 0) return value;
+
+      // Let the drag go past the limit with resistance.
+      const stretch = elastic ? size * (1 - 1 / ((overshoot * OVERSCROLL_RESISTANCE) / size + 1)) : 0;
+      return Math.sign(value) * (max + stretch);
+    };
+
+    // Keep a smaller image inside the stage and a larger image covering it.
+    const maxX = Math.abs(image.offsetWidth * scale - stage.clientWidth) / (2 * scale);
+    const maxY = Math.abs(image.offsetHeight * scale - stage.clientHeight) / (2 * scale);
+
+    return {
+      x: limit(x, maxX, stage.clientWidth / scale),
+      y: limit(y, maxY, stage.clientHeight / scale),
+    };
+  };
+
+  /**
+   * Render the image with the pan clamped.
+   */
+  const setTransform = (element, { x, y, scale }) => {
+    const pan = clampPan(x, y, scale, dragging);
+    element.style.transform = `scale(${scale}) translate(${pan.x}px, ${pan.y}px)`;
+  };
+
+  /**
+   * Store the clamped pan in panzoom.
+   */
+  const constrainPan = (animate) => {
+    if (!panzoom || dragging) return;
 
     const scale = panzoom.getScale();
     const { x, y } = panzoom.getPan();
+    const pan = clampPan(x, y, scale);
+
+    if (pan.x === x && pan.y === y) return;
 
     if (scale <= MIN_SCALE + SCALE_TOLERANCE) {
-      if (x !== 0 || y !== 0) panzoom.reset({ animate: true });
+      panzoom.reset({ animate: true });
       return;
     }
 
-    const maxX = Math.max(0, (image.offsetWidth * scale - stage.clientWidth) / (2 * scale));
-    const maxY = Math.max(0, (image.offsetHeight * scale - stage.clientHeight) / (2 * scale));
-    const clampedX = Math.min(maxX, Math.max(-maxX, x));
-    const clampedY = Math.min(maxY, Math.max(-maxY, y));
+    panzoom.pan(pan.x, pan.y, { animate });
+  };
 
     if (clampedX !== x || clampedY !== y) {
       // Animate only corrections that follow a button or key press.
