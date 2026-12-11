@@ -77,6 +77,19 @@ class MainImageUrlProcessorTest extends ProcessorTestBase {
       'label' => 'Image',
     ])->save();
 
+    FieldStorageConfig::create([
+      'field_name' => 'field_photographer',
+      'entity_type' => 'media',
+      'type' => 'string',
+    ])->save();
+
+    FieldConfig::create([
+      'field_name' => 'field_photographer',
+      'entity_type' => 'media',
+      'bundle' => 'image',
+      'label' => 'Photographer',
+    ])->save();
+
     NodeType::create([
       'label' => 'Article',
       'type' => 'article',
@@ -137,10 +150,17 @@ class MainImageUrlProcessorTest extends ProcessorTestBase {
   }
 
   /**
-   * Tests that the image style data is extracted into the field.
+   * Indexes a node referencing an image media with the given values.
+   *
+   * @param array<string, string> $image
+   *   Additional values for the media image field item.
+   * @param array<string, string> $values
+   *   Additional values for the media entity.
+   *
+   * @return array<string, mixed>
+   *   The decoded field value.
    */
-  #[Test]
-  public function testAddFieldValues(): void {
+  private function indexNodeWithImage(array $image = [], array $values = []): array {
     $file = File::create([
       'uri' => $this->getTestFiles('image')[0]->uri,
     ]);
@@ -150,8 +170,8 @@ class MainImageUrlProcessorTest extends ProcessorTestBase {
     $media = Media::create([
       'bundle' => 'image',
       'name' => 'Test',
-      'field_media_image' => ['target_id' => $file->id()],
-    ]);
+      'field_media_image' => ['target_id' => $file->id()] + $image,
+    ] + $values);
     $media->save();
 
     $node = Node::create([
@@ -169,17 +189,45 @@ class MainImageUrlProcessorTest extends ProcessorTestBase {
     $values = $item->getField('main_image_url')->getValues();
     $this->assertArrayHasKey(0, $values);
 
-    $json = json_decode($values[0]);
+    return json_decode($values[0], TRUE);
+  }
 
-    $this->assertStringEndsWith('/files/image-test.png', $json->original->url);
-    $this->assertEquals('image/png', $json->original->mime);
-    $this->assertTrue($json->original->size > 0);
+  /**
+   * Tests that the image style data is extracted into the field.
+   */
+  #[Test]
+  public function testAddFieldValues(): void {
+    $json = $this->indexNodeWithImage(
+      ['alt' => 'Alt text', 'title' => 'Image title'],
+      ['field_photographer' => 'Jane Photographer'],
+    );
 
-    $this->assertStringContainsString('/files/styles/medium/public/image-test.png.avif', $json->styles[0]->url);
-    $this->assertEquals('1024', $json->styles[0]->breakpoint);
+    $this->assertEquals('Alt text', $json['alt']);
+    $this->assertEquals('Image title', $json['title']);
+    $this->assertEquals('Jane Photographer', $json['photographer']);
 
-    $this->assertStringContainsString('/files/styles/large/public/image-test.png.avif', $json->styles[1]->url);
-    $this->assertEquals('2048', $json->styles[1]->breakpoint);
+    $this->assertStringEndsWith('/files/image-test.png', $json['original']['url']);
+    $this->assertEquals('image/png', $json['original']['mime']);
+    $this->assertTrue($json['original']['size'] > 0);
+
+    $this->assertStringContainsString('/files/styles/medium/public/image-test.png.avif', $json['styles'][0]['url']);
+    $this->assertEquals('1024', $json['styles'][0]['breakpoint']);
+
+    $this->assertStringContainsString('/files/styles/large/public/image-test.png.avif', $json['styles'][1]['url']);
+    $this->assertEquals('2048', $json['styles'][1]['breakpoint']);
+  }
+
+  /**
+   * Tests that missing image metadata is indexed as NULL.
+   */
+  #[Test]
+  public function testEmptyMetadata(): void {
+    $json = $this->indexNodeWithImage();
+
+    $this->assertNull($json['alt']);
+    $this->assertNull($json['title']);
+    $this->assertNull($json['photographer']);
+    $this->assertStringEndsWith('/files/image-test.png', $json['original']['url']);
   }
 
 }
