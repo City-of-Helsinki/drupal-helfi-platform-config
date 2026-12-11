@@ -287,7 +287,7 @@ function helfi_platform_config_update_9316() : void {
   $fields = PublishableRedirect::baseFieldDefinitions($entityType);
 
   // Revert class change.
-  $entityType->setClass($entityType->getOriginalClass());
+  $entityType->setClass($entityType->getDecoratedClasses()[0] ?? $entityType->getClass());
 
   // Update entity settings without updating the class.
   $updateManager->updateEntityType($entityType);
