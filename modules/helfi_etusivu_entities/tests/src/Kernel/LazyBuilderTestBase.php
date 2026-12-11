@@ -36,6 +36,8 @@ abstract class LazyBuilderTestBase extends EntityKernelTestBase {
     'select2',
     'content_translation',
     'text',
+    'filter',
+    'text_with_summary',
     'options',
     'menu_ui',
     'scheduler',
