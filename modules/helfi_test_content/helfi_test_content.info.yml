@@ -9,6 +9,7 @@ dependencies:
   - helfi_platform_config:hdbt_cookie_banner
   - helfi_platform_config:helfi_calculator
   - helfi_platform_config:helfi_etusivu_entities
+  - helfi_platform_config:helfi_paragraphs_contact_search
   - helfi_platform_config:helfi_paragraphs_image_gallery
   - helfi_platform_config:helfi_paragraphs_news_list
   - helfi_platform_config:helfi_paragraphs_org_chart
@@ -139,6 +140,7 @@ default_content:
     - d4d64c29-abc2-4e7e-94b2-7fc3bab25159
     - 3b444534-9ba6-4fda-a29e-374ba87b5bd1
     - 87c54d73-3a15-43ea-93e1-540f1b5c780a
+    - 349c42e3-1dca-417e-85fe-35cd4eb7417d
   node:
     - 1a89e8f5-03d5-440c-a8ba-a09b460f2ad2
     - 3a8dd5fc-a5aa-4976-9ec0-3432d9984c6e
@@ -220,6 +222,7 @@ default_content:
     - e6705a9d-2742-4e5f-8e99-07e83befafca
     - ec76cae2-efc4-4808-bc04-49d339ab015f
     - f9e0da5e-7a4d-4222-b146-d245f4f0a874
+    - 02501131-bb20-49d6-87e6-4bef01ac24ff
   tpr_service:
     - 0aa92e2b-092c-447e-b1e2-d331c1ff7b0c
     - 0cadef9b-6538-4e1e-9b3a-35fc895948fb
