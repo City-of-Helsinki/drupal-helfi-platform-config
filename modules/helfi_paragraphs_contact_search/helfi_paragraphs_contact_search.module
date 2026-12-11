@@ -11,6 +11,9 @@ use Drupal\helfi_platform_config\DTO\ParagraphTypeCollection;
 
 /**
  * Implements hook_helfi_paragraph_types().
+ *
+ * @return \Drupal\helfi_platform_config\DTO\ParagraphTypeCollection[]
+ *   The paragraph type collections.
  */
 function helfi_paragraphs_contact_search_helfi_paragraph_types() : array {
   return [
