@@ -388,9 +388,9 @@ function hdbt_admin_tools_form_taxonomy_term_form_alter(array &$form, FormStateI
     '#open' => !empty($form['path']['widget'][0]['alias']['#value']),
     '#group' => 'advanced',
     '#access' =>
-    !empty($form['path']['#access']) &&
-    $term->hasField('path') &&
-    $term->get('path')->access('edit'),
+      !empty($form['path']['#access']) &&
+        $term->hasField('path') &&
+        $term->get('path')->access('edit'),
     '#attributes' => [
       'class' => ['path-form'],
     ],
