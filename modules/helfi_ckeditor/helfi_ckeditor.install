@@ -7,8 +7,6 @@
 
 declare(strict_types=1);
 
-use Drupal\locale\LocaleJs;
-
 /**
  * Installs CKEditor5 plugins and extensions.
  */
@@ -121,7 +119,7 @@ function helfi_ckeditor_update_9005(): void {
       'modules/contrib/helfi_platform_config/modules/helfi_ckeditor/assets/js/build/helfiLink.js',
       'modules/contrib/helfi_platform_config/modules/helfi_ckeditor/assets/js/build/helfiQuote.js',
     ] as $file) {
-      Drupal::service(LocaleJs::class)->parseJsFile($file);
+      _locale_parse_js_file($file);
     }
   }
 }
