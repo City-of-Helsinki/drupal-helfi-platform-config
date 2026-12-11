@@ -32,6 +32,7 @@ abstract class KernelTestBase extends CoreKernelTestBase {
     'paragraphs',
     'external_entities',
     'text',
+    'filter',
     'allowed_formats',
     'select2',
     'helfi_paragraphs_news_list',

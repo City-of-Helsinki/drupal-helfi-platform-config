@@ -37,6 +37,8 @@ class AnnouncementNodeTest extends KernelTestBase {
     'system',
     'select2',
     'text',
+    'filter',
+    'text_with_summary',
     'user',
     'external_entities',
     'field_group',

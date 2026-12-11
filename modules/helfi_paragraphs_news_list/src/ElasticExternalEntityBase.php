@@ -224,7 +224,7 @@ abstract class ElasticExternalEntityBase extends RestClient {
    *   Handler.
    */
   protected function getOperatorCallback(?string $op): callable {
-    return match($op) {
+    return match ($op) {
       'IN' => static function (array $value, string $fieldName) : array {
         $inGroup = [];
         foreach ($value as $v) {

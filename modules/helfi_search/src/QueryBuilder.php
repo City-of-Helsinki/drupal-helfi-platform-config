@@ -258,7 +258,7 @@ final class QueryBuilder {
     bool $includeAggregations = FALSE,
   ): array {
     $similarity = (float) ($this->getSetting('similarity') ?? 0.0);
-    $language = match($language) {
+    $language = match ($language) {
       "fi", "sv", "en" => $language,
       default => "en",
     };

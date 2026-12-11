@@ -34,6 +34,7 @@ abstract class BlockTestBase extends EntityKernelTestBase {
     'helfi_platform_config',
     'helfi_node_announcement',
     'helfi_etusivu_entities',
+    'text_with_summary',
   ];
 
   /**

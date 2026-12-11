@@ -51,11 +51,11 @@ final class HelfiLanguageSelector extends CKEditor5PluginDefault implements Cont
     $config = $static_plugin_config;
     $config += [
       'helfiLanguageSelector' => $this->getLanguages() +
-      [
-        'current_language' => $this->languageManager
-          ->getCurrentLanguage(LanguageInterface::TYPE_CONTENT)
-          ->getId(),
-      ],
+        [
+          'current_language' => $this->languageManager
+            ->getCurrentLanguage(LanguageInterface::TYPE_CONTENT)
+            ->getId(),
+        ],
     ];
     return $config;
   }

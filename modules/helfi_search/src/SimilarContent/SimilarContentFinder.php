@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\helfi_search\SimilarContent;
 
+use Drupal\Component\Utility\Unicode;
 use Drupal\Core\Database\Connection;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\helfi_platform_config\MultisiteSearch;
@@ -18,6 +19,9 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
  * Finds content that is similar to an entity.
+ *
+ * @phpstan-import-type SimilarMatch from SimilarDocument
+ * @phpstan-import-type SimilarChunks from SimilarDocument
  */
 final class SimilarContentFinder {
 
@@ -42,6 +46,16 @@ final class SimilarContentFinder {
    * Bundles that are never reported as similar content.
    */
   private const array EXCLUDED_BUNDLES = ['news_item', 'news_article'];
+
+  /**
+   * Prefix of the inner hits name of a chunk.
+   */
+  private const string INNER_HITS_PREFIX = 'chunk_';
+
+  /**
+   * Maximum characters of chunks what is shown before and after a match.
+   */
+  private const int CONTEXT_LENGTH = 100;
 
   public function __construct(
     private readonly Connection $database,
@@ -69,16 +83,15 @@ final class SimilarContentFinder {
    */
   public function findSimilar(ContentEntityInterface $entity, EmbeddingModel $model = EmbeddingModel::DEFAULT, int $size = self::SIZE): array {
     $query = $this->database->select(self::CHUNK_TABLE, 'c')
-      ->fields('c', ['vector']);
+      ->fields('c', ['vector', 'snippet']);
 
     $rows = self::keyCondition($query, $entity)
       ->condition('model', $model->value)
       ->orderBy('delta')
       ->execute()
-      ->fetchCol();
+      ->fetchAll();
 
-    $vectors = array_values(array_map(Vector::unpack(...), $rows));
-    if (!$vectors) {
+    if (!$rows) {
       return [];
     }
 
@@ -102,30 +115,121 @@ final class SimilarContentFinder {
     // single hit list and sums the scores of a document that several clauses
     // return, so the result is ranked by overall similarity to the entity.
     // https://www.elastic.co/docs/solutions/search/vector/knn#_search_multiple_knn_fields
-    $knn = array_map(static fn (array $vector): array => [
-      'field' => $model->fieldPrefix() . '.vector',
-      'query_vector' => $vector,
-      'k' => $size,
-      'num_candidates' => max(self::NUM_CANDIDATES, $size),
-      // Raw cosine similarity floor.
-      'similarity' => self::SIMILARITY_THRESHOLD,
-      'filter' => $filter,
-    ], $vectors);
+    $fieldPrefix = $model->fieldPrefix();
+    $knn = [];
+    $chunks = [];
+    foreach (array_values($rows) as $delta => $row) {
+      $chunks[] = (string) $row->snippet;
+      $knn[] = [
+        'field' => $fieldPrefix . '.vector',
+        'query_vector' => Vector::unpack($row->vector),
+        'k' => $size,
+        'num_candidates' => max(self::NUM_CANDIDATES, $size),
+        // Raw cosine similarity floor.
+        'similarity' => self::SIMILARITY_THRESHOLD,
+        'filter' => $filter,
+        // Return the position of the closest chunk under a unique name.
+        'inner_hits' => [
+          'name' => self::INNER_HITS_PREFIX . $delta,
+          '_source' => FALSE,
+          'size' => 1,
+        ],
+      ];
+    }
 
     $response = $this->elasticClient->search([
       'index' => QueryBuilder::EMBEDDINGS_INDEX,
       'body' => [
         'knn' => $knn,
         'size' => $size,
-        '_source' => ['label', 'url', 'instance', 'markdown'],
+        '_source' => [
+          'label',
+          'url',
+          'instance',
+          'entity_type',
+          'entity_bundle',
+          'published_at',
+          'changed',
+          $fieldPrefix . '.content',
+        ],
       ],
     ]);
     assert($response instanceof Elasticsearch);
 
-    return array_map(
-      SimilarDocument::fromHit(...),
-      array_values($response->asArray()['hits']['hits'] ?? []),
-    );
+    $documents = [];
+    foreach ($response->asArray()['hits']['hits'] ?? [] as $hit) {
+      $matches = $this->matches($hit, $chunks, $fieldPrefix);
+
+      // Skip documents without chunks above the similarity floor.
+      if (!$matches) {
+        continue;
+      }
+      $documents[] = SimilarDocument::fromHit($hit, $matches);
+    }
+
+    return $documents;
+  }
+
+  /**
+   * Pairs the chunks of the entity with the closest chunks of a hit.
+   *
+   * @param array<string, mixed> $hit
+   *   The hit.
+   * @param list<string> $chunks
+   *   The chunks of the entity.
+   * @param string $fieldPrefix
+   *   The embeddings field of the model.
+   *
+   * @return list<SimilarMatch>
+   *   The matching chunks with the chunks before and after them.
+   */
+  private function matches(array $hit, array $chunks, string $fieldPrefix): array {
+    $hitChunks = [];
+    foreach ($hit['_source'][$fieldPrefix] ?? [] as $hitChunk) {
+      $hitChunks[] = is_string($hitChunk['content'] ?? NULL) ? $hitChunk['content'] : '';
+    }
+
+    $matches = [];
+    foreach ($chunks as $delta => $chunk) {
+      $offset = $hit['inner_hits'][self::INNER_HITS_PREFIX . $delta]['hits']['hits'][0]['_nested']['offset'] ?? NULL;
+
+      // Skip chunks that did not return the hit.
+      if (!is_int($offset) || ($hitChunks[$offset] ?? '') === '' || $chunk === '') {
+        continue;
+      }
+      $matches[] = [
+        'source' => self::context($chunks, $delta),
+        'target' => self::context($hitChunks, $offset),
+      ];
+    }
+
+    return $matches;
+  }
+
+  /**
+   * Gets a chunk and parts of the surrounding chunks.
+   *
+   * @param list<string> $chunks
+   *   The chunks of a page.
+   * @param int $delta
+   *   The position of the chunk.
+   *
+   * @return SimilarChunks
+   *   The chunks.
+   */
+  private static function context(array $chunks, int $delta): array {
+    $before = $chunks[$delta - 1] ?? '';
+
+    // Keep the whole words from the end of the chunk before.
+    if (mb_strlen($before) > self::CONTEXT_LENGTH) {
+      $before = '…' . preg_replace('/^\S*\s+/u', '', mb_substr($before, -self::CONTEXT_LENGTH));
+    }
+
+    return [
+      'before' => $before,
+      'match' => $chunks[$delta],
+      'after' => Unicode::truncate($chunks[$delta + 1] ?? '', self::CONTEXT_LENGTH, TRUE, TRUE),
+    ];
   }
 
 }

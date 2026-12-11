@@ -7,7 +7,7 @@ dependencies:
     - filter.format.minimal
     - node.type.survey
   module:
-    - text
+    - text_with_summary
 id: node.survey.body
 field_name: body
 entity_type: node

@@ -47,6 +47,7 @@ class ParagraphHooksTest extends KernelTestBase {
     'imagecache_external',
     'external_entities',
     'text',
+    'filter',
     'helfi_paragraphs_curated_event_list',
   ];
 
