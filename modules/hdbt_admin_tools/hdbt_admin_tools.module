@@ -139,10 +139,6 @@ function hdbt_admin_tools_language_switch_links_alter(array &$links): void {
  *   Current page main entity.
  */
 function hdbt_admin_tools_get_page_entity(): ?EntityInterface {
-  $page_entity = &drupal_static(__FUNCTION__, NULL);
-  if (!empty($page_entity)) {
-    return $page_entity;
-  }
   $types = array_keys(Drupal::entityTypeManager()->getDefinitions());
   $route = Drupal::routeMatch();
   $params = $route->getParameters()->all();
