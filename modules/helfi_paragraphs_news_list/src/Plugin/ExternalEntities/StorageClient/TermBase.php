@@ -39,7 +39,7 @@ abstract class TermBase extends ElasticExternalEntityBase {
    * {@inheritdoc}
    */
   protected function getFieldMapping(string $field) : string {
-    return match($field) {
+    return match ($field) {
       'id' => 'uuid_langcode',
       'title' => 'name',
       default => $field,

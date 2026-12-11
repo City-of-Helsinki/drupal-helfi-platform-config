@@ -60,7 +60,7 @@ class CookieSettings {
           $url = $environment->getUrl($langcode);
         }
 
-        $path = match($langcode) {
+        $path = match ($langcode) {
           'fi' => 'evasteasetukset',
           'sv' => 'cookie-installningar',
           default => 'cookie-settings',

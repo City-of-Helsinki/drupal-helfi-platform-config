@@ -101,7 +101,7 @@ class EntityOgImageTest extends BrowserTestBase {
    *   Content langcode.
    */
   private function assertGlobalOgImage(string $langcode) : void {
-    $og_image_file = match($langcode) {
+    $og_image_file = match ($langcode) {
       'sv' => 'og-global-sv.png',
       default => 'og-global.png',
     };
