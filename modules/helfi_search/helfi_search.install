@@ -610,3 +610,22 @@ function helfi_search_update_11028(): void {
     'parallel' => $settings['default'] + ['claim_timeout' => 60],
   ])->save();
 }
+
+/**
+ * Add the changed field to the embeddings index.
+ */
+function helfi_search_update_11029(): void {
+  $index = Index::load('embeddings');
+
+  if (!$index || $index->getField('changed')) {
+    return;
+  }
+
+  $field = (new Field($index, 'changed'))
+    ->setType('date')
+    ->setDatasourceId('entity:node')
+    ->setPropertyPath('changed')
+    ->setLabel('Changed');
+  $index->addField($field);
+  $index->save();
+}
