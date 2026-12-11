@@ -86,7 +86,8 @@ import Panzoom from '@panzoom/panzoom';
   /**
    * Convert a zoom level to an image scale.
    */
-  const toScale = (zoomLevel) => MIN_SCALE + ((zoomLevel - MIN_SCALE) * (maxScale - MIN_SCALE)) / (MAX_SCALE - MIN_SCALE);
+  const toScale = (zoomLevel) =>
+    MIN_SCALE + ((zoomLevel - MIN_SCALE) * (maxScale - MIN_SCALE)) / (MAX_SCALE - MIN_SCALE);
 
   /**
    * Convert an image scale to a zoom level.
