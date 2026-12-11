@@ -1,0 +1,10 @@
+uuid: 97233c37-328c-4831-af4d-493875b27505
+langcode: en
+status: true
+dependencies: {  }
+id: contact_search
+label: Contact search
+icon_uuid: null
+icon_default: null
+description: 'Contact search block. Links to main search.'
+behavior_plugins: {  }

@@ -205,3 +205,15 @@ function helfi_platform_config_base_update_9008() : void {
   $module_installer = Drupal::service('module_installer');
   $module_installer->uninstall(['stomp']);
 }
+
+/**
+ * UHF-13273 Enable contact search paragraph on core instances.
+ */
+function helfi_platform_config_base_update_9009() : void {
+  if (!\Drupal::service(ActiveProjectRoles::class)->hasRole(ProjectRoleEnum::Core)) {
+    return;
+  }
+  if (!\Drupal::moduleHandler()->moduleExists('helfi_paragraphs_contact_search')) {
+    \Drupal::service('module_installer')->install(['helfi_paragraphs_contact_search']);
+  }
+}
