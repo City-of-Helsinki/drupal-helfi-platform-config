@@ -1,8 +1,8 @@
 diff --git a/core/core.services.yml b/core/core.services.yml
-index 31b7a5b6aa..1287b3a2fa 100644
+index 906c5649..aced7d9b 100644
 --- a/core/core.services.yml
 +++ b/core/core.services.yml
-@@ -822,7 +822,7 @@ services:
+@@ -907,7 +907,7 @@ services:
    Drupal\Core\Menu\MenuLinkManagerInterface: '@plugin.manager.menu.link'
    menu.link_tree:
      class: Drupal\Core\Menu\MenuLinkTree
@@ -12,31 +12,31 @@ index 31b7a5b6aa..1287b3a2fa 100644
    menu.default_tree_manipulators:
      class: Drupal\Core\Menu\DefaultMenuLinkTreeManipulators
 diff --git a/core/lib/Drupal/Core/Menu/MenuLinkBase.php b/core/lib/Drupal/Core/Menu/MenuLinkBase.php
-index 7757f45159..6ef381f6e1 100644
+index a5f882b1..2704aa5e 100644
 --- a/core/lib/Drupal/Core/Menu/MenuLinkBase.php
 +++ b/core/lib/Drupal/Core/Menu/MenuLinkBase.php
 @@ -3,7 +3,7 @@
  namespace Drupal\Core\Menu;
-
+ 
  use Drupal\Component\Plugin\Exception\PluginException;
 -use Drupal\Core\Cache\Cache;
 +use Drupal\Core\Cache\RefinableCacheableDependencyTrait;
  use Drupal\Core\Plugin\PluginBase;
  use Drupal\Core\Url;
-
-@@ -12,6 +12,8 @@ use Drupal\Core\Url;
+ 
+@@ -12,6 +12,8 @@
   */
  abstract class MenuLinkBase extends PluginBase implements MenuLinkInterface {
-
+ 
 +  use RefinableCacheableDependencyTrait;
 +
    /**
     * The list of definition values where an override is allowed.
     *
-@@ -209,25 +211,4 @@ abstract class MenuLinkBase extends PluginBase implements MenuLinkInterface {
+@@ -209,25 +211,4 @@ public function deleteLink() {
      throw new PluginException("Menu link plugin with ID '{$this->getPluginId()}' does not support deletion");
    }
-
+ 
 -  /**
 -   * {@inheritdoc}
 -   */
@@ -60,35 +60,35 @@ index 7757f45159..6ef381f6e1 100644
 -
  }
 diff --git a/core/lib/Drupal/Core/Menu/MenuLinkInterface.php b/core/lib/Drupal/Core/Menu/MenuLinkInterface.php
-index 0699aef361..4a420627fc 100644
+index 0699aef3..4a420627 100644
 --- a/core/lib/Drupal/Core/Menu/MenuLinkInterface.php
 +++ b/core/lib/Drupal/Core/Menu/MenuLinkInterface.php
-@@ -4,13 +4,13 @@ namespace Drupal\Core\Menu;
-
+@@ -4,13 +4,13 @@
+ 
  use Drupal\Component\Plugin\PluginInspectionInterface;
  use Drupal\Component\Plugin\DerivativeInspectionInterface;
 -use Drupal\Core\Cache\CacheableDependencyInterface;
 +use Drupal\Core\Cache\RefinableCacheableDependencyInterface;
  use Drupal\Core\Url;
-
+ 
  /**
   * Defines an interface for classes providing a type of menu link.
   */
 -interface MenuLinkInterface extends PluginInspectionInterface, DerivativeInspectionInterface, CacheableDependencyInterface {
 +interface MenuLinkInterface extends PluginInspectionInterface, DerivativeInspectionInterface, RefinableCacheableDependencyInterface {
-
+ 
    /**
     * Returns the weight of the menu link.
 diff --git a/core/lib/Drupal/Core/Menu/MenuLinkTree.php b/core/lib/Drupal/Core/Menu/MenuLinkTree.php
-index 0d2035055b..45049f0138 100644
+index 0d203505..45049f01 100644
 --- a/core/lib/Drupal/Core/Menu/MenuLinkTree.php
 +++ b/core/lib/Drupal/Core/Menu/MenuLinkTree.php
-@@ -9,6 +9,7 @@ use Drupal\Core\Routing\PreloadableRouteProviderInterface;
+@@ -9,6 +9,7 @@
  use Drupal\Core\Routing\RouteProviderInterface;
  use Drupal\Core\Template\Attribute;
  use Drupal\Core\Utility\CallableResolver;
 +use Symfony\Component\EventDispatcher\EventDispatcherInterface;
-
+ 
  /**
   * Implements the loading, transforming and rendering of menu link trees.
 @@ -28,6 +29,8 @@ class MenuLinkTree implements MenuLinkTreeInterface {
@@ -100,7 +100,7 @@ index 0d2035055b..45049f0138 100644
     */
    public function __construct(
      protected MenuTreeStorageInterface $treeStorage,
-@@ -35,7 +38,12 @@ class MenuLinkTree implements MenuLinkTreeInterface {
+@@ -35,7 +38,12 @@ public function __construct(
      protected RouteProviderInterface $routeProvider,
      protected MenuActiveTrailInterface $menuActiveTrail,
      protected CallableResolver $callableResolver,
@@ -111,9 +111,9 @@ index 0d2035055b..45049f0138 100644
 +      $this->eventDispatcher = \Drupal::service('event_dispatcher');
 +    }
    }
-
+ 
    /**
-@@ -102,7 +110,9 @@ class MenuLinkTree implements MenuLinkTreeInterface {
+@@ -102,7 +110,9 @@ protected function createInstances(array $data_tree) {
     * {@inheritdoc}
     */
    public function transform(array $tree, array $manipulators) {
@@ -126,7 +126,7 @@ index 0d2035055b..45049f0138 100644
        // argument is always the menu link tree.
 diff --git a/core/lib/Drupal/Core/Menu/MenuLinkTreeManipulatorsAlterEvent.php b/core/lib/Drupal/Core/Menu/MenuLinkTreeManipulatorsAlterEvent.php
 new file mode 100644
-index 0000000000..d659b93326
+index 00000000..d659b933
 --- /dev/null
 +++ b/core/lib/Drupal/Core/Menu/MenuLinkTreeManipulatorsAlterEvent.php
 @@ -0,0 +1,61 @@
@@ -192,27 +192,27 @@ index 0000000000..d659b93326
 +
 +}
 diff --git a/core/modules/navigation/navigation.services.yml b/core/modules/navigation/navigation.services.yml
-index 925efe58a4..3d6df4fd4e 100644
+index 69415698..d62ea3b5 100644
 --- a/core/modules/navigation/navigation.services.yml
 +++ b/core/modules/navigation/navigation.services.yml
-@@ -29,6 +29,7 @@ services:
+@@ -32,6 +32,7 @@ services:
          '@menu.active_trail',
          '@callable_resolver',
          '@module_handler',
 +        '@event_dispatcher',
        ]
-
+ 
    navigation.entity_route_helper:
 diff --git a/core/modules/navigation/src/Menu/NavigationMenuLinkTree.php b/core/modules/navigation/src/Menu/NavigationMenuLinkTree.php
-index 68ce42fc02..cd0adc4ce8 100644
+index 68ce42fc..cd0adc4c 100644
 --- a/core/modules/navigation/src/Menu/NavigationMenuLinkTree.php
 +++ b/core/modules/navigation/src/Menu/NavigationMenuLinkTree.php
-@@ -13,6 +13,7 @@ use Drupal\Core\Menu\MenuLinkTree;
+@@ -13,6 +13,7 @@
  use Drupal\Core\Menu\MenuTreeStorageInterface;
  use Drupal\Core\Routing\RouteProviderInterface;
  use Drupal\Core\Utility\CallableResolver;
 +use Symfony\Component\EventDispatcher\EventDispatcherInterface;
-
+ 
  /**
   * Extends MenuLinkTree to add specific theme suggestions for the navigation.
 @@ -36,6 +37,8 @@ final class NavigationMenuLinkTree extends MenuLinkTree {
@@ -224,7 +224,7 @@ index 68ce42fc02..cd0adc4ce8 100644
     */
    public function __construct(
      MenuTreeStorageInterface $treeStorage,
-@@ -44,8 +47,13 @@ final class NavigationMenuLinkTree extends MenuLinkTree {
+@@ -44,8 +47,13 @@ public function __construct(
      MenuActiveTrailInterface $menuActiveTrail,
      CallableResolver $callableResolver,
      protected ModuleHandlerInterface $moduleHandler,
@@ -237,16 +237,16 @@ index 68ce42fc02..cd0adc4ce8 100644
 +    }
 +    parent::__construct($treeStorage, $menuLinkManager, $routeProvider, $menuActiveTrail, $callableResolver, $eventDispatcher);
    }
-
+ 
    /**
 diff --git a/core/modules/system/tests/modules/menu_test/menu_test.routing.yml b/core/modules/system/tests/modules/menu_test/menu_test.routing.yml
-index d9f611164c..622850104a 100644
+index d9f61116..62285010 100644
 --- a/core/modules/system/tests/modules/menu_test/menu_test.routing.yml
 +++ b/core/modules/system/tests/modules/menu_test/menu_test.routing.yml
 @@ -585,6 +585,30 @@ menu_test.breadcrumb3:
    requirements:
      _access: 'TRUE'
-
+ 
 +menu_test.manipulator1:
 +  path: '/menu-test/manipulators/1'
 +  defaults:
@@ -275,7 +275,7 @@ index d9f611164c..622850104a 100644
    path: '/menu-test/skippable-breadcrumb'
    defaults:
 diff --git a/core/modules/system/tests/modules/menu_test/menu_test.services.yml b/core/modules/system/tests/modules/menu_test/menu_test.services.yml
-index e1a0aa059b..759dd1a5b5 100644
+index e1a0aa05..759dd1a5 100644
 --- a/core/modules/system/tests/modules/menu_test/menu_test.services.yml
 +++ b/core/modules/system/tests/modules/menu_test/menu_test.services.yml
 @@ -9,3 +9,8 @@ services:
@@ -288,10 +288,10 @@ index e1a0aa059b..759dd1a5b5 100644
 +    tags:
 +      - { name: event_subscriber }
 diff --git a/core/modules/system/tests/src/Unit/Menu/MenuLinkTreeTest.php b/core/modules/system/tests/src/Unit/Menu/MenuLinkTreeTest.php
-index 51a9bd0e38..35b036c4b9 100644
+index c2420970..725535bf 100644
 --- a/core/modules/system/tests/src/Unit/Menu/MenuLinkTreeTest.php
 +++ b/core/modules/system/tests/src/Unit/Menu/MenuLinkTreeTest.php
-@@ -39,7 +39,8 @@ class MenuLinkTreeTest extends UnitTestCase {
+@@ -43,7 +43,8 @@ protected function setUp(): void {
        $this->createMock('\Drupal\Core\Menu\MenuLinkManagerInterface'),
        $this->createMock('\Drupal\Core\Routing\RouteProviderInterface'),
        $this->createMock('\Drupal\Core\Menu\MenuActiveTrailInterface'),
@@ -299,26 +299,29 @@ index 51a9bd0e38..35b036c4b9 100644
 +      $this->createMock(CallableResolver::class),
 +      $this->createMock('\Symfony\Component\EventDispatcher\EventDispatcherInterface')
      );
-
+ 
      $cache_contexts_manager = $this->getMockBuilder('Drupal\Core\Cache\Context\CacheContextsManager')
 diff --git a/core/modules/toolbar/toolbar.services.yml b/core/modules/toolbar/toolbar.services.yml
-index 67a1b07191..db08c0e763 100644
+index fa969953..35d9a917 100644
 --- a/core/modules/toolbar/toolbar.services.yml
 +++ b/core/modules/toolbar/toolbar.services.yml
-@@ -16,4 +16,4 @@ services:
+@@ -16,7 +16,7 @@ services:
        - { name: page_cache_request_policy }
    toolbar.menu_tree:
      class: Drupal\toolbar\Menu\ToolbarMenuLinkTree
 -    arguments: ['@menu.tree_storage', '@plugin.manager.menu.link', '@router.route_provider', '@menu.active_trail', '@callable_resolver']
 +    arguments: ['@menu.tree_storage', '@plugin.manager.menu.link', '@router.route_provider', '@menu.active_trail', '@callable_resolver', '@event_dispatcher']
+   toolbar.user_link_builder:
+     class: Drupal\toolbar\UserToolbarLinkBuilder
+     arguments: ['@current_user']
 diff --git a/core/tests/Drupal/KernelTests/Core/Menu/MenuLinkTreeTest.php b/core/tests/Drupal/KernelTests/Core/Menu/MenuLinkTreeTest.php
-index ee7b5c02d2..f3d67e57e4 100644
+index 1e136097..464fb345 100644
 --- a/core/tests/Drupal/KernelTests/Core/Menu/MenuLinkTreeTest.php
 +++ b/core/tests/Drupal/KernelTests/Core/Menu/MenuLinkTreeTest.php
-@@ -174,4 +174,49 @@ class MenuLinkTreeTest extends KernelTestBase {
+@@ -242,4 +242,49 @@ public function testUserLoginAndUserLogoutLinks(): void {
      $this->assertSame(['user_logout_example'], $get_accessible_links());
    }
-
+ 
 +  /**
 +   * Tests menu link manipulator alter events.
 +   */
