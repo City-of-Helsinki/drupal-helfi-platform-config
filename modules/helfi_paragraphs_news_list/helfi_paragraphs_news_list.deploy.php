@@ -27,7 +27,7 @@ function helfi_paragraphs_news_list_deploy_news_list_limit_migration(): void {
     $values = (array) $row;
 
     $original_limit = $values['field_limit_value'] ?? 6;
-    $new_limit = match(TRUE) {
+    $new_limit = match (TRUE) {
       $original_limit <= 4 => 4,
       in_array($original_limit, [5, 6]) => 6,
       $original_limit >= 7 => 8,
