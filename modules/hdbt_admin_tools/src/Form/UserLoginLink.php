@@ -36,10 +36,10 @@ class UserLoginLink extends FormBase {
         '#markup' => "<h2>{$this->t('One-time login link for %user_name', ['%user_name' => $user->getAccountName()], ['context' => 'HDBT Admin tools - One-time login link'])}</h2>",
       ];
 
+      $message = "<p>{$this->t('<strong>Do not send the one time link via MS Teams</strong> or any other instant messaging application!<br />Doing so will invalidate the login link, and it will become useless.', [], ['context' => 'HDBT Admin tools - One-time login link'])}</p>";
+      $message .= "<p>{$this->t('Copy and send the one-time login link to the user via <strong>email</strong>.', [], ['context' => 'HDBT Admin tools - One-time login link'])}</p>";
       $form['message'] = [
-        '#markup' =>
-          "<p>{$this->t('<strong>Do not send the one time link via MS Teams</strong> or any other instant messaging application!<br />Doing so will invalidate the login link, and it will become useless.', [], ['context' => 'HDBT Admin tools - One-time login link'])}</p>" .
-            "<p>{$this->t('Copy and send the one-time login link to the user via <strong>email</strong>.', [], ['context' => 'HDBT Admin tools - One-time login link'])}</p>",
+        '#markup' => $message,
       ];
 
       if (empty($values)) {

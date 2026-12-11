@@ -10,7 +10,7 @@ dependencies:
     - field.field.node.survey.field_survey_page_paths
     - node.type.survey
   module:
-    - text
+    - text_with_summary
     - user
 id: node.survey.teaser
 targetEntityType: node

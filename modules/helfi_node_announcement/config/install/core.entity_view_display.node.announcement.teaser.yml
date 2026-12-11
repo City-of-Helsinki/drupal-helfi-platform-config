@@ -13,7 +13,7 @@ dependencies:
     - field.field.node.announcement.field_announcement_type
     - node.type.announcement
   module:
-    - text
+    - text_with_summary
     - user
 id: node.announcement.teaser
 targetEntityType: node

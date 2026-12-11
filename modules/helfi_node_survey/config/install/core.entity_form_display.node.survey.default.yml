@@ -16,7 +16,7 @@ dependencies:
     - publication_date
     - scheduler
     - select2
-    - text
+    - text_with_summary
 third_party_settings:
   field_group:
     group_visibility:

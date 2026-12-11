@@ -40,6 +40,7 @@ class HooksTest extends KernelTestBase {
     'imagecache_external',
     'responsive_image',
     'text',
+    'filter',
     'helfi_paragraphs_hearings',
     'system',
     'link',

@@ -7,8 +7,8 @@
     "require": {
         "ext-curl": "*",
         "ext-dom": "*",
-        "drupal/core": "~11.4.14",
-        "drupal/core-composer-scaffold": "~11.4.14",
+        "drupal/core": "~11.5",
+        "drupal/core-composer-scaffold": "~11.5",
         "drupal/action": "^0.2",
         "drupal/admin_toolbar": "^3.0",
         "drupal/allowed_formats": "^3.0",
@@ -76,7 +76,7 @@
     },
     "conflict": {
         "drush/drush": "<13.7",
-        "drupal/core": "<11.4.0",
+        "drupal/core": "<11.5.0",
         "drupal/external_entities": "<3.1"
     },
     "extra": {

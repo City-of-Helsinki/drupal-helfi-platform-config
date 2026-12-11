@@ -81,9 +81,10 @@ abstract class StorageClientTestBase extends KernelTestBase {
     $storage = $this->getSut($container, [
       $this->createElasticsearchResponse([]),
     ]);
-    $entity = $storage->create(['type' => 'helfi_news']);
+    // Drupal 11.5 requires saved entities to have an ID.
+    $entity = $storage->create(['type' => 'helfi_news', 'id' => '123']);
+    $entity->enforceIsNew();
     $entity->save();
-    $storage->save($entity);
     $storage->delete([$entity]);
   }
 
