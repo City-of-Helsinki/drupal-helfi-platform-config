@@ -382,15 +382,13 @@ function hdbt_admin_tools_form_taxonomy_term_form_alter(array &$form, FormStateI
   $term = $form_object->getEntity();
 
   // Move pathauto into sidebar.
+  $path_access = !empty($form['path']['#access']) && $term->hasField('path') && $term->get('path')->access('edit');
   $form['path_settings'] = [
     '#type' => 'details',
     '#title' => t('URL path settings'),
     '#open' => !empty($form['path']['widget'][0]['alias']['#value']),
     '#group' => 'advanced',
-    '#access' =>
-      !empty($form['path']['#access']) &&
-        $term->hasField('path') &&
-        $term->get('path')->access('edit'),
+    '#access' => $path_access,
     '#attributes' => [
       'class' => ['path-form'],
     ],
