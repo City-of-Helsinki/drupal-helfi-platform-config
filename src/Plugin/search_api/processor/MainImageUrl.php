@@ -61,7 +61,7 @@ final class MainImageUrl extends ProcessorPluginBase {
     if ($datasource) {
       $properties['main_image_url'] = new MainImageProperty([
         'label' => $this->t('Main image: URL'),
-        'description' => $this->t('Contains the original file properties and image styles for given media image field.'),
+        'description' => $this->t('Contains the original file properties, alt text, title, photographer and image styles for given media image field.'),
         'type' => 'string',
         'processor_id' => $this->getPluginId(),
       ]);
@@ -117,12 +117,17 @@ final class MainImageUrl extends ProcessorPluginBase {
     }
     assert($file instanceof FileInterface);
 
+    $image = $media->get('field_media_image')->first();
+
     $data = [
       'original' => [
         'url' => $this->fileUrlGenerator->generateAbsoluteString($file->getFileUri()),
         'size' => $file->getSize(),
         'mime' => $file->getMimeType(),
       ],
+      'alt' => $image?->get('alt')->getValue(),
+      'title' => $image?->get('title')->getValue(),
+      'photographer' => $media->hasField('field_photographer') ? $media->get('field_photographer')->value : NULL,
       'styles' => [],
     ];
 
