@@ -86,19 +86,12 @@ final readonly class RemoteAsset {
         }
         else {
           $etag = $response->getHeaderLine('ETag') ?: NULL;
-
-          if ($fetched !== $content) {
-            $content = $fetched;
-            $this->cacheTagsInvalidator->invalidateTags([self::CACHE_TAG]);
-          }
+          $content = $fetched;
         }
       }
     }
-    catch (GuzzleException $e) {
-      $this->logger->error('Failed to fetch @url: @message', [
-        '@url' => self::CSS_URL,
-        '@message' => $e->getMessage(),
-      ]);
+    catch (GuzzleException) {
+      // Keep the previous content when the fetch fails.
     }
 
     $updated = [
@@ -109,6 +102,11 @@ final readonly class RemoteAsset {
     // Skip storing unchanged content unless forced.
     if ($force || $updated !== $stored) {
       $this->state->set(self::STATE_KEY, $updated);
+    }
+
+    // Rebuild pages only when the content has changed.
+    if ($content !== ($stored['content'] ?? NULL)) {
+      $this->cacheTagsInvalidator->invalidateTags([self::CACHE_TAG]);
     }
 
     return $content;
