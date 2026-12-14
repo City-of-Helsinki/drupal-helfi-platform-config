@@ -144,6 +144,36 @@ class ToneCheckPrecheckTest extends EntityKernelTestBase {
   }
 
   /**
+   * Saving the form marks the tone check done once the dialog has decided it.
+   */
+  public function testFormSaveCompletesToneCheck(): void {
+    $node = Node::create(['type' => 'page', 'title' => 'Page']);
+    $this->precheck->registerEditorSave($node);
+    $node->save();
+    $formObject = $this->container->get('entity_type.manager')->getFormObject('node', 'default')->setEntity($node);
+    $formState = (new FormState())->setFormObject($formObject);
+
+    $form = ['actions' => ['submit' => ['#submit' => ['::submitForm', '::save']]]];
+    ToneCheckHooks::create($this->container)->nodeFormAlter($form, $formState);
+    $this->assertArrayNotHasKey('helfi_ai_tone_check_done', $form, 'Users without the permission get no done value.');
+
+    $this->drupalSetUpCurrentUser(permissions: ['use helfi ai tone check']);
+    $form = ['actions' => ['submit' => ['#submit' => ['::submitForm', '::save']]]];
+    ToneCheckHooks::create($this->container)->nodeFormAlter($form, $formState);
+    $this->assertArrayHasKey('helfi_ai_tone_check_done', $form);
+    $this->assertSame(
+      ['::submitForm', [ToneCheckHooks::class, 'registerEditorSave'], '::save', [ToneCheckHooks::class, 'completeToneCheck']],
+      $form['actions']['submit']['#submit'],
+    );
+
+    ToneCheckHooks::completeToneCheck($form, $formState->setValue('helfi_ai_tone_check_done', ''));
+    $this->assertTrue($this->precheck->isPending($node), 'An undecided tone check stays pending.');
+
+    ToneCheckHooks::completeToneCheck($form, $formState->setValue('helfi_ai_tone_check_done', '1'));
+    $this->assertFalse($this->precheck->isPending($node), 'A decided tone check is done.');
+  }
+
+  /**
    * Editor saves are flagged by the pre-check rules.
    */
   public function testRules(): void {
