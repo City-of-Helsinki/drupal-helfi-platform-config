@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\helfi_platform_config\Hook;
 
+use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Hook\Attribute\Hook;
 use Drupal\Core\Render\Markup;
 use Drupal\helfi_platform_config\RemoteAsset;
@@ -27,7 +28,9 @@ final readonly class RemoteAssetHooks {
    */
   #[Hook('page_attachments')]
   public function pageAttachments(array &$page): void {
-    $page['#cache']['tags'][] = RemoteAsset::CACHE_TAG;
+    CacheableMetadata::createFromRenderArray($page)
+      ->addCacheableDependency($this->remoteAsset)
+      ->applyTo($page);
 
     $content = $this->remoteAsset->getContent();
     $fileUrl = $this->remoteAsset->getPreloadUrl();

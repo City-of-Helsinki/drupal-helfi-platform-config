@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\helfi_platform_config;
 
+use Drupal\Core\Cache\Cache;
+use Drupal\Core\Cache\CacheableDependencyInterface;
 use Drupal\Core\Cache\CacheTagsInvalidatorInterface;
 use Drupal\Core\State\StateInterface;
 use GuzzleHttp\ClientInterface;
@@ -14,7 +16,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 /**
  * Provides the asset content.
  */
-final readonly class RemoteAsset {
+final readonly class RemoteAsset implements CacheableDependencyInterface {
 
   public const string CSS_URL = 'https://hds.hel.fi/fonts/fonts.css';
   public const string CACHE_TAG = 'helfi_platform_config:remote_asset';
@@ -28,6 +30,27 @@ final readonly class RemoteAsset {
     #[Autowire(service: 'logger.channel.helfi_platform_config')]
     private LoggerInterface $logger,
   ) {}
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getCacheContexts(): array {
+    return [];
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getCacheTags(): array {
+    return [self::CACHE_TAG];
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getCacheMaxAge(): int {
+    return Cache::PERMANENT;
+  }
 
   /**
    * Get the asset content.
