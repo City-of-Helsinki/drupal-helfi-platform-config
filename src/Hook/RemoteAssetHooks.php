@@ -24,7 +24,7 @@ final readonly class RemoteAssetHooks {
    * @param array $page
    *   The page render array.
    *
-   * @phpstan-param array<string, mixed> $page
+   * @phpstan-param array<mixed> $page
    */
   #[Hook('page_attachments')]
   public function pageAttachments(array &$page): void {
