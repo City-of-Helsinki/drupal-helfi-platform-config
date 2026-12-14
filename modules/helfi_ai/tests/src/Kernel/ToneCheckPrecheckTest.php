@@ -161,8 +161,12 @@ class ToneCheckPrecheckTest extends EntityKernelTestBase {
     $form = ['actions' => ['submit' => ['#submit' => ['::submitForm', '::save']]]];
     ToneCheckHooks::create($this->container)->nodeFormAlter($form, $formState);
     $this->assertArrayHasKey('helfi_ai_tone_check_done', $form);
-    $this->assertSame(
-      ['::submitForm', [ToneCheckHooks::class, 'registerEditorSave'], '::save', [ToneCheckHooks::class, 'completeToneCheck']],
+    $this->assertSame([
+      '::submitForm',
+      [ToneCheckHooks::class, 'registerEditorSave'],
+      '::save',
+      [ToneCheckHooks::class, 'completeToneCheck'],
+    ],
       $form['actions']['submit']['#submit'],
     );
 
