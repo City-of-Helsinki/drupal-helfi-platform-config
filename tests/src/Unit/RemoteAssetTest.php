@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\helfi_platform_config\Unit;
 
+use Drupal\Core\Cache\Cache;
 use Drupal\Core\Cache\CacheTagsInvalidatorInterface;
 use Drupal\Core\State\StateInterface;
 use Drupal\helfi_platform_config\RemoteAsset;
@@ -111,128 +112,137 @@ class RemoteAssetTest extends UnitTestCase {
   /**
    * Build a stylesheet response with a comment and the given file URL.
    */
-  private function stylesheet(string $fileUrl, string $etag = self::ETAG): Response {
+  private static function stylesheet(string $fileUrl, string $etag = self::ETAG): Response {
     return new Response(200, ['Content-Type' => 'text/css', 'ETag' => $etag], "/* Example. */\n" . self::css($fileUrl));
   }
 
   /**
-   * Fetches and stores the contents when nothing is stored.
+   * Provides the cache tag without contexts or max age.
    */
-  public function testFetchesAndStoresContentWhenNothingIsStored(): void {
-    $this->handler->append($this->stylesheet(self::FILE_URL));
-    $this->invalidator->invalidateTags([RemoteAsset::CACHE_TAG])->shouldBeCalledOnce();
-
-    $this->assertSame(self::css(self::FILE_URL), $this->sut()->refresh(), 'The contents are returned.');
-    $expected = ['content' => self::css(self::FILE_URL), 'etag' => self::ETAG];
-    $this->assertSame($expected, $this->stored, 'The contents are stored without comments.');
-    $this->assertFalse($this->handler->getLastRequest()->hasHeader('If-None-Match'), 'The request is not conditional.');
+  public function testProvidesCacheableMetadata(): void {
+    $sut = $this->sut();
+    $this->assertSame([RemoteAsset::CACHE_TAG], $sut->getCacheTags(), 'The cache tag is provided.');
+    $this->assertSame([], $sut->getCacheContexts(), 'No cache contexts are provided.');
+    $this->assertSame(Cache::PERMANENT, $sut->getCacheMaxAge(), 'The cache is permanent.');
   }
 
   /**
-   * Returns the stored contents without fetching.
+   * Returns the stored contents and file URL without fetching.
+   *
+   * @param array<string, mixed>|null $stored
+   *   The stored state value.
+   * @param string|null $fileUrl
+   *   The expected file URL.
    */
-  public function testReturnsStoredContentWithoutFetching(): void {
-    $this->stored = ['content' => self::css(self::FILE_URL), 'etag' => self::ETAG];
-    $this->handler->append($this->stylesheet(self::NEW_FILE_URL));
+  #[DataProvider('storedProvider')]
+  public function testReturnsStoredContentWithoutFetching(?array $stored, ?string $fileUrl): void {
+    $this->stored = $stored;
+    $this->handler->append(self::stylesheet(self::NEW_FILE_URL));
 
     $sut = $this->sut();
-    $this->assertSame(self::css(self::FILE_URL), $sut->getContent(), 'The stored contents are returned.');
-    $this->assertSame(self::FILE_URL, $sut->getPreloadUrl(), 'The file URL is returned.');
+    $this->assertSame($stored['content'] ?? NULL, $sut->getContent(), 'The stored contents are returned.');
+    $this->assertSame($fileUrl, $sut->getPreloadUrl(), 'The stored file URL is returned.');
     $this->assertCount(1, $this->handler, 'No request is made.');
   }
 
   /**
-   * Returns nothing when nothing is stored.
-   */
-  public function testReturnsNothingWhenNothingIsStored(): void {
-    $sut = $this->sut();
-    $this->assertNull($sut->getContent(), 'No content is returned.');
-    $this->assertNull($sut->getPreloadUrl(), 'No file URL is returned.');
-  }
-
-  /**
-   * Keeps the previous contents when the fetch fails.
-   */
-  public function testKeepsPreviousContentWhenFetchFails(): void {
-    $this->stored = ['content' => self::css(self::FILE_URL), 'etag' => self::ETAG];
-    $this->handler->append(new Response(500));
-    $this->logger->error(Argument::cetera())->shouldBeCalledOnce();
-    $this->invalidator->invalidateTags(Argument::any())->shouldNotBeCalled();
-
-    $this->assertSame(self::css(self::FILE_URL), $this->sut()->refresh(), 'The previous contents are returned.');
-    $expected = ['content' => self::css(self::FILE_URL), 'etag' => self::ETAG];
-    $this->assertSame($expected, $this->stored, 'The previous contents are kept.');
-    $this->assertSame(0, $this->writes, 'Nothing is written to state.');
-  }
-
-  /**
-   * Keeps the contents when the stylesheet is not modified.
-   */
-  public function testKeepsContentWhenNotModified(): void {
-    $this->stored = ['content' => self::css(self::FILE_URL), 'etag' => self::ETAG];
-    $this->handler->append(new Response(304));
-    $this->invalidator->invalidateTags(Argument::any())->shouldNotBeCalled();
-
-    $this->assertSame(self::css(self::FILE_URL), $this->sut()->refresh(), 'The stored contents are returned.');
-    $this->assertSame(self::ETAG, $this->handler->getLastRequest()->getHeaderLine('If-None-Match'), 'The stored ETag is sent.');
-    $expected = ['content' => self::css(self::FILE_URL), 'etag' => self::ETAG];
-    $this->assertSame($expected, $this->stored, 'The contents are kept.');
-    $this->assertSame(0, $this->writes, 'Nothing is written to state.');
-  }
-
-  /**
-   * Fetches and stores the stylesheet when forced.
-   */
-  public function testFetchesAndStoresWhenForced(): void {
-    $this->stored = ['content' => self::css(self::FILE_URL), 'etag' => self::ETAG];
-    $this->handler->append($this->stylesheet(self::FILE_URL));
-    $this->invalidator->invalidateTags(Argument::any())->shouldNotBeCalled();
-
-    $this->assertSame(self::css(self::FILE_URL), $this->sut()->refresh(TRUE), 'The contents are returned.');
-    $this->assertFalse($this->handler->getLastRequest()->hasHeader('If-None-Match'), 'The request is not conditional.');
-    $this->assertSame(1, $this->writes, 'The contents are written to state.');
-  }
-
-  /**
-   * Rejects stylesheets that are not valid.
-   */
-  #[DataProvider('invalidContentProvider')]
-  public function testRejectsInvalidContent(string $css): void {
-    $this->stored = ['content' => self::css(self::FILE_URL)];
-    $this->handler->append(new Response(200, ['Content-Type' => 'text/css'], $css));
-    $this->logger->error(Argument::cetera())->shouldBeCalledOnce();
-    $this->invalidator->invalidateTags(Argument::any())->shouldNotBeCalled();
-
-    $this->assertSame(self::css(self::FILE_URL), $this->sut()->refresh(), 'The previous contents are kept.');
-  }
-
-  /**
-   * Provides stylesheets that are not valid.
+   * Provides stored values.
    *
-   * @return array<string, array{string}>
+   * @return array<string, array{array<string, mixed>|null, string|null}>
    *   The test cases.
    */
-  public static function invalidContentProvider(): array {
+  public static function storedProvider(): array {
     return [
-      'no file URL' => ['body{color:red}'],
-      'relative file URL' => [self::css('/delivery/abc123/def456.png')],
-      'plain http' => [self::css(str_replace('https://', 'http://', self::FILE_URL))],
-      'other format' => [self::css(substr(self::FILE_URL, 0, -1))],
-      'markup' => [self::css(self::FILE_URL) . '</style><script>alert(1)</script>'],
+      'stored' => [['content' => self::css(self::FILE_URL), 'etag' => self::ETAG], self::FILE_URL],
+      'nothing stored' => [NULL, NULL],
     ];
   }
 
   /**
-   * Invalidates the cache only when the contents change.
+   * Refreshes the stored contents from the response.
+   *
+   * @param array<string, mixed>|null $stored
+   *   The stored state value.
+   * @param \GuzzleHttp\Psr7\Response $response
+   *   The stylesheet response.
+   * @param bool $force
+   *   Whether the refresh is forced.
+   * @param array<string, mixed> $expected
+   *   The expected state value.
+   * @param bool $written
+   *   Whether the state is written.
+   * @param bool $invalidated
+   *   Whether the cache is invalidated.
+   * @param bool $logged
+   *   Whether an error is logged.
    */
-  public function testInvalidatesCacheOnlyWhenContentChanges(): void {
-    $this->stored = ['content' => self::css(self::FILE_URL)];
-    $this->handler->append($this->stylesheet(self::FILE_URL), $this->stylesheet(self::NEW_FILE_URL, self::NEW_ETAG));
-    $this->invalidator->invalidateTags([RemoteAsset::CACHE_TAG])->shouldBeCalledOnce();
+  #[DataProvider('refreshProvider')]
+  public function testRefresh(
+    ?array $stored,
+    Response $response,
+    bool $force,
+    array $expected,
+    bool $written,
+    bool $invalidated,
+    bool $logged,
+  ): void {
+    $this->stored = $stored;
+    $this->handler->append($response);
+    $this->logger->error(Argument::cetera())->shouldBeCalledTimes($logged ? 1 : 0);
 
-    $sut = $this->sut();
-    $this->assertSame(self::css(self::FILE_URL), $sut->refresh(), 'The unchanged contents are returned.');
-    $this->assertSame(self::css(self::NEW_FILE_URL), $sut->refresh(), 'The changed contents are returned.');
+    // Capture the stored contents when the cache is invalidated.
+    $storedOnInvalidate = NULL;
+    $state = &$this->stored;
+    $this->invalidator->invalidateTags([RemoteAsset::CACHE_TAG])
+      ->shouldBeCalledTimes($invalidated ? 1 : 0)
+      ->will(function () use (&$state, &$storedOnInvalidate): void {
+        $storedOnInvalidate = $state['content'] ?? NULL;
+      });
+
+    $this->assertSame($expected['content'], $this->sut()->refresh($force), 'The stored contents are returned.');
+    $this->assertSame($expected, $this->stored, 'The expected contents and ETag are stored.');
+    $this->assertSame($written ? 1 : 0, $this->writes, 'The state is written only when expected.');
+
+    $conditional = $stored !== NULL && !$force;
+    $etag = $this->handler->getLastRequest()->getHeaderLine('If-None-Match');
+    $this->assertSame($conditional ? self::ETAG : '', $etag, 'The stored ETag is sent only when expected.');
+
+    if ($invalidated) {
+      $this->assertSame($expected['content'], $storedOnInvalidate, 'The contents are stored before invalidating.');
+    }
+  }
+
+  /**
+   * Provides refresh cases.
+   *
+   * @return array<string, array<int, mixed>>
+   *   The test cases.
+   */
+  public static function refreshProvider(): array {
+    $stored = ['content' => self::css(self::FILE_URL), 'etag' => self::ETAG];
+    $changed = ['content' => self::css(self::NEW_FILE_URL), 'etag' => self::NEW_ETAG];
+
+    $cases = [
+      'nothing stored' => [NULL, self::stylesheet(self::FILE_URL), FALSE, $stored, TRUE, TRUE, FALSE],
+      'changed' => [$stored, self::stylesheet(self::NEW_FILE_URL, self::NEW_ETAG), FALSE, $changed, TRUE, TRUE, FALSE],
+      'not modified' => [$stored, new Response(304), FALSE, $stored, FALSE, FALSE, FALSE],
+      'fetch fails' => [$stored, new Response(500), FALSE, $stored, FALSE, FALSE, FALSE],
+      'forced unchanged' => [$stored, self::stylesheet(self::FILE_URL), TRUE, $stored, TRUE, FALSE, FALSE],
+    ];
+
+    $invalid = [
+      'no file URL' => 'body{color:red}',
+      'relative file URL' => self::css('/delivery/abc123/def456.png'),
+      'plain http' => self::css(str_replace('https://', 'http://', self::FILE_URL)),
+      'other format' => self::css(substr(self::FILE_URL, 0, -1)),
+      'markup' => self::css(self::FILE_URL) . '</style><script>alert(1)</script>',
+    ];
+    foreach ($invalid as $name => $css) {
+      $response = new Response(200, ['Content-Type' => 'text/css'], $css);
+      $cases['invalid ' . $name] = [$stored, $response, FALSE, $stored, FALSE, FALSE, TRUE];
+    }
+
+    return $cases;
   }
 
 }
