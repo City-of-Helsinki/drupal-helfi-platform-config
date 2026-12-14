@@ -40,13 +40,6 @@ final readonly class RemoteAssetHooks {
 
     $page['#attached']['html_head_link'][] = [
       [
-        'rel' => 'preconnect',
-        'href' => 'https://' . parse_url($fileUrl, PHP_URL_HOST),
-        'crossorigin' => 'anonymous',
-      ],
-    ];
-    $page['#attached']['html_head_link'][] = [
-      [
         'rel' => 'preload',
         'href' => $fileUrl,
         'as' => 'font',
