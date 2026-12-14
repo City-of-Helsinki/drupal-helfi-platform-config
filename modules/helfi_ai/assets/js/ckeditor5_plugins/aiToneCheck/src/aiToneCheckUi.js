@@ -358,21 +358,32 @@ export default class aiToneCheckUi extends Plugin {
 		};
 		renderDiff();
 
-		// Scroll both texts together.
-		let syncing = null;
+		// Scroll both texts together. Only the pane the user interacts with
+		// drives the sync, so the follower's own scroll events never write back
+		// and interrupt the driver's smooth or momentum scrolling.
+		let driver = null;
 		panes.forEach((pane, i) => {
 			const other = panes[1 - i];
-			pane.addEventListener('scroll', () => {
-				if (syncing === pane) {
-					return;
-				}
-				const range = pane.scrollHeight - pane.clientHeight;
-				syncing = other;
-				other.scrollTop = range > 0 ? (pane.scrollTop / range) * (other.scrollHeight - other.clientHeight) : 0;
-				requestAnimationFrame(() => {
-					syncing = null;
-				});
+			['pointerenter', 'pointerdown', 'wheel', 'touchstart', 'keydown', 'focusin'].forEach((type) => {
+				pane.addEventListener(
+					type,
+					() => {
+						driver = pane;
+					},
+					{ passive: true },
+				);
 			});
+			pane.addEventListener(
+				'scroll',
+				() => {
+					if (driver !== pane) {
+						return;
+					}
+					const range = pane.scrollHeight - pane.clientHeight;
+					other.scrollTop = range > 0 ? (pane.scrollTop / range) * (other.scrollHeight - other.clientHeight) : 0;
+				},
+				{ passive: true },
+			);
 		});
 
 		const actions = element.querySelector('.helfi-dialog__actions');
