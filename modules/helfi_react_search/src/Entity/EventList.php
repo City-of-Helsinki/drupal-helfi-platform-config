@@ -223,7 +223,7 @@ class EventList extends Paragraph implements ParagraphInterface {
     $query = [
       'keyword' => implode(',', $keywords),
       'location' => implode(',', $places),
-      'event_type' => match($this->getEventListType()) {
+      'event_type' => match ($this->getEventListType()) {
         // Linked events does not display courses by default.
         'events_and_hobbies' => 'General,Course',
         'hobbies' => 'Course',

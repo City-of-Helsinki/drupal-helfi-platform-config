@@ -48,6 +48,7 @@ final class NodeImageBuilderTest extends KernelTestBase {
     'system',
     'taxonomy',
     'text',
+    'filter',
     'user',
   ];
 

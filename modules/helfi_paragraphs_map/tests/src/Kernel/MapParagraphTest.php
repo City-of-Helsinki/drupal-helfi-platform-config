@@ -45,6 +45,7 @@ class MapParagraphTest extends KernelTestBase {
     'responsive_image',
     'system',
     'text',
+    'filter',
     'user',
     'views',
   ];

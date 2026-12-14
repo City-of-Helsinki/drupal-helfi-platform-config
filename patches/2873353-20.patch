@@ -1,8 +1,8 @@
 diff --git a/core/modules/options/src/Hook/OptionsHooks.php b/core/modules/options/src/Hook/OptionsHooks.php
-index c4827f7baee..a205777df68 100644
+index 34742f89..ef72ef61 100644
 --- a/core/modules/options/src/Hook/OptionsHooks.php
 +++ b/core/modules/options/src/Hook/OptionsHooks.php
-@@ -75,11 +75,19 @@ public function fieldStorageConfigDelete(FieldStorageConfigInterface $field_stor
+@@ -59,11 +59,19 @@ public function help($route_name, RouteMatchInterface $route_match): ?string {
    public function fieldStorageConfigUpdateForbid(FieldStorageConfigInterface $field_storage, FieldStorageConfigInterface $prior_field_storage): void {
      if ($field_storage->getTypeProvider() == 'options' && $field_storage->hasData()) {
        // Forbid any update that removes allowed values with actual data.
@@ -18,7 +18,7 @@ index c4827f7baee..a205777df68 100644
 +        $allowed_values = $field_storage->getSetting('allowed_values');
 +        $lost_keys = array_keys(array_diff_key($prior_allowed_values, $allowed_values));
 +      }
-       if (_options_values_in_use($field_storage->getTargetEntityTypeId(), $field_storage->getName(), $lost_keys)) {
+       if ($this->hasValuesInUse($field_storage->getTargetEntityTypeId(), $field_storage->getName(), $lost_keys)) {
 -        throw new FieldStorageDefinitionUpdateForbiddenException("A list field '{$field_storage->getName()}' with existing data cannot have its keys changed.");
 +        $lost_keys_string = implode(', ', $lost_keys);
 +        throw new FieldStorageDefinitionUpdateForbiddenException("A list field '{$field_storage->getName()}' with existing data cannot have its keys changed. The keys that would be removed are'{$lost_keys_string}'.");

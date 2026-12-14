@@ -66,3 +66,4 @@ embedded_content_cookie_compliance:
   dependencies:
     - core/drupal
     - core/drupalSettings
+    - hdbt_cookie_banner/hdbt_cookie_banner

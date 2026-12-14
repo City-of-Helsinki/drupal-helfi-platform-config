@@ -48,7 +48,7 @@ class Announcement extends Node implements NodeInterface, PublishExternallyInter
    *   The announcement labels.
    */
   public function getLabels(): array {
-    $labels['type'] = match($this->get('field_announcement_type')->getString()) {
+    $labels['type'] = match ($this->get('field_announcement_type')->getString()) {
       'alert' => $this->t('Alert', options: ['context' => 'helfi_node_announcement']),
       'attention' => $this->t('Attention', options: ['context' => 'helfi_node_announcement']),
       default => $this->t('Notification', options: ['context' => 'helfi_node_announcement']),

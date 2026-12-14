@@ -60,6 +60,7 @@ class HtmxControllerTest extends KernelTestBase {
     'paragraphs',
     'external_entities',
     'text',
+    'filter',
     'node',
     'helfi_paragraphs_curated_event_list',
   ];
@@ -361,6 +362,10 @@ class HtmxControllerTest extends KernelTestBase {
 
     foreach (['sv', 'fi', 'en'] as $langcode) {
       $this->setOverrideLanguageCode($langcode);
+      // Each HTMX request starts with an empty entity memory cache. Drupal
+      // 11.5 also caches entities that were not found there, and the events
+      // were loaded in the wrong language while saving the paragraphs above.
+      $this->container->get('entity.memory_cache')->deleteAll();
       $response = $this->createHtmxRequest($paragraphs[$langcode]);
 
       $this->assertStringContainsString('Title ' . $langcode, (string) $response->getContent());
