@@ -34,6 +34,7 @@ class HelfiMediaKernelTestBase extends KernelTestBase {
     'file',
     'filter',
     'focal_point',
+    'helfi_api_base',
     'helfi_media',
     'image',
     'language',
