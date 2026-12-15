@@ -129,7 +129,7 @@ final readonly class RemoteAsset implements CacheableDependencyInterface {
 
     // Rebuild pages only when the content has changed.
     if ($content !== ($stored['content'] ?? NULL)) {
-      $this->cacheTagsInvalidator->invalidateTags([self::CACHE_TAG]);
+      $this->cacheTagsInvalidator->invalidateTags($this->getCacheTags());
     }
 
     return $content;
