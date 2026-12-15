@@ -8,6 +8,10 @@ use Drupal\Core\Cache\Cache;
 use Drupal\Core\DependencyInjection\AutowireTrait;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Hook\Attribute\Hook;
+use Drupal\helfi_api_base\Environment\ActiveProjectRoles;
+use Drupal\helfi_api_base\Environment\EnvironmentEnum;
+use Drupal\helfi_api_base\Environment\EnvironmentResolverInterface;
+use Drupal\helfi_api_base\Environment\ProjectRoleEnum;
 use Drupal\image\ImageStyleInterface;
 use Drupal\media\MediaInterface;
 use Drupal\paragraphs\ParagraphInterface;
@@ -19,9 +23,44 @@ final class ImageViewerHooks {
 
   use AutowireTrait;
 
+  /**
+   * Environments where the image viewer is enabled.
+   *
+   * @todo UHF-13964 Remove when the image viewer is enabled in production.
+   */
+  private const array ENABLED_ENVIRONMENTS = [
+    EnvironmentEnum::Local,
+    EnvironmentEnum::Test,
+  ];
+
   public function __construct(
     private readonly EntityTypeManagerInterface $entityTypeManager,
+    private readonly ActiveProjectRoles $projectRoles,
+    private readonly EnvironmentResolverInterface $environmentResolver,
   ) {
+  }
+
+  /**
+   * Checks if the image viewer is enabled for the active site and environment.
+   *
+   * @return bool
+   *   TRUE if the image viewer is enabled.
+   *
+   * @todo UHF-13964 Remove when the image viewer is enabled in production.
+   */
+  private function isEnabled(): bool {
+    if (!$this->projectRoles->hasRole(ProjectRoleEnum::Core)) {
+      return FALSE;
+    }
+
+    try {
+      $environment = EnvironmentEnum::tryFrom($this->environmentResolver->getActiveEnvironmentName());
+
+      return in_array($environment, self::ENABLED_ENVIRONMENTS, TRUE);
+    }
+    catch (\InvalidArgumentException) {
+      return FALSE;
+    }
   }
 
   /**
@@ -37,7 +76,9 @@ final class ImageViewerHooks {
     if (
       !$paragraph instanceof ParagraphInterface ||
       $paragraph->bundle() !== 'image' ||
-      !$paragraph->hasField('field_image')) {
+      !$paragraph->hasField('field_image') ||
+      !$this->isEnabled()
+    ) {
       return;
     }
 
