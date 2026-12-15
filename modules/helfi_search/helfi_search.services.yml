@@ -30,6 +30,7 @@ services:
   Drupal\helfi_search\QueryBuilder: ~
 
   Drupal\helfi_search\EventSubscriber\SearchApiSubscriber: ~
+  Drupal\helfi_search\EventSubscriber\EmbeddingsCacheTagSubscriber: ~
 
   Drupal\helfi_search\ChunkSimilaritySearch: ~
   Drupal\helfi_search\SimilarContent\SimilarContentFinder: ~
