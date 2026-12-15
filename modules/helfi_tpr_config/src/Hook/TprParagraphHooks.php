@@ -38,6 +38,7 @@ class TprParagraphHooks {
             'columns' => 8,
             'contact_card_listing' => 9,
             'image_gallery' => 10,
+            'event_list' => 11,
           ],
           'field_lower_content' => [
             'list_of_links' => 0,

@@ -59,4 +59,80 @@ final readonly class Hit {
     return is_scalar($value) ? (string) $value : '';
   }
 
+  /**
+   * Reads a date field as a timestamp.
+   *
+   * @param string $field
+   *   The field name.
+   *
+   * @return int|null
+   *   The timestamp, or NULL if the field is missing or not a date.
+   */
+  public function timestamp(string $field): ?int {
+    return self::toTimestamp($this->source[$field] ?? NULL);
+  }
+
+  /**
+   * Converts a date value to a timestamp.
+   *
+   * @param mixed $value
+   *   A timestamp, a date string or a list whose first item is either.
+   *
+   * @return int|null
+   *   The timestamp, or NULL if the value is not a date.
+   */
+  public static function toTimestamp(mixed $value): ?int {
+    if (is_array($value)) {
+      $value = array_first($value);
+    }
+
+    if (is_numeric($value)) {
+      return (int) $value;
+    }
+
+    if (is_string($value) && ($time = strtotime($value)) !== FALSE) {
+      return $time;
+    }
+
+    return NULL;
+  }
+
+  /**
+   * Reads a property of every item of a nested field as a string.
+   *
+   * @param string $field
+   *   The nested field name.
+   * @param string $property
+   *   The property of the nested items.
+   *
+   * @return list<string>
+   *   The values by item position. Missing values are empty strings.
+   */
+  public function nestedStrings(string $field, string $property): array {
+    $items = is_array($this->source[$field] ?? NULL) ? $this->source[$field] : [];
+
+    $values = [];
+    foreach ($items as $item) {
+      $value = is_array($item) ? ($item[$property] ?? NULL) : NULL;
+      $values[] = is_string($value) ? $value : '';
+    }
+
+    return $values;
+  }
+
+  /**
+   * Gets the position of the first nested item of named inner hits.
+   *
+   * @param string $name
+   *   The inner hits name.
+   *
+   * @return int|null
+   *   The nested offset, or NULL if the inner hits are empty.
+   */
+  public function innerHitOffset(string $name): ?int {
+    $offset = $this->hit['inner_hits'][$name]['hits']['hits'][0]['_nested']['offset'] ?? NULL;
+
+    return is_int($offset) ? $offset : NULL;
+  }
+
 }

@@ -681,9 +681,28 @@ function helfi_search_update_11028(): void {
 }
 
 /**
- * UHF-14057: Install the recommendation settings field.
+ * Add the changed field to the embeddings index.
  */
 function helfi_search_update_11029(): void {
+  $index = Index::load('embeddings');
+
+  if (!$index || $index->getField('changed')) {
+    return;
+  }
+
+  $field = (new Field($index, 'changed'))
+    ->setType('date')
+    ->setDatasourceId('entity:node')
+    ->setPropertyPath('changed')
+    ->setLabel('Changed');
+  $index->addField($field);
+  $index->save();
+}
+
+/**
+ * UHF-14057: Install the recommendation settings field.
+ */
+function helfi_search_update_11030(): void {
   $updateManager = \Drupal::entityDefinitionUpdateManager();
   $fieldManager = \Drupal::service('entity_field.manager');
 
@@ -715,7 +734,7 @@ function helfi_search_update_11029(): void {
 /**
  * UHF-14057: Replace the helfi_recommendations block.
  */
-function helfi_search_update_11030(): void {
+function helfi_search_update_11031(): void {
   if (!\Drupal::moduleHandler()->moduleExists('block')) {
     return;
   }
@@ -731,7 +750,7 @@ function helfi_search_update_11030(): void {
 /**
  * UHF-14057: Add the recommendable field to the embeddings index.
  */
-function helfi_search_update_11031(): void {
+function helfi_search_update_11032(): void {
   $index = Index::load('embeddings');
 
   if (!$index) {

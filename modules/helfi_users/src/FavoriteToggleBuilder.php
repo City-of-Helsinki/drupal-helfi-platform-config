@@ -144,8 +144,13 @@ final readonly class FavoriteToggleBuilder implements TrustedCallbackInterface {
       ->target('this')
       ->select('.favorite-toggle')
       ->swap('outerHTML')
-      ->params('none')
       ->applyTo($build);
+
+    // Htmx::params() is deprecated in Drupal 11.5 because htmx 4 drops
+    // hx-params. Core 11.5 still ships htmx 2, so set the attribute directly.
+    // @todo Replace with an htmx:config:request listener when core moves to
+    //   htmx 4. See https://www.drupal.org/node/3583674.
+    $build['#attributes']['data-hx-params'] = 'none';
 
     // Preserve the URL's CSRF token placeholder and cache metadata
     // so they can be correctly processed when rendering HTMX content.

@@ -13,6 +13,7 @@ use Drupal\Core\Session\AccountProxyInterface;
 use Drupal\helfi_users\Hook\UserDashboardHooks;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\user\UserInterface;
+use Drupal\views\ViewExecutable;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -31,6 +32,7 @@ class UserDashboardHooksTest extends KernelTestBase {
   protected static $modules = [
     'system',
     'user',
+    'views',
     'helfi_users',
   ];
 
@@ -284,6 +286,50 @@ class UserDashboardHooksTest extends KernelTestBase {
     $form = ['#action' => '/views/ajax?title=foo'];
     $this->hooks->viewsFormAlter($form, new FormState(), 'views_form_media_library_widget');
     $this->assertEquals('/views/ajax?title=foo', $form['#action'], 'Other views forms keep their action.');
+  }
+
+  /**
+   * Tests that dashboard views AJAX destination is processed once.
+   */
+  public function testViewsAjaxDestinationIsProcessedOnce(): void {
+    $this->container->get('router.builder')->rebuild();
+    $this->routeMatch->method('getRouteName')->willReturn('views.ajax');
+    $this->redirectDestination->method('get')->willReturn('/admin?title=foo');
+    $this->redirectDestination->expects($this->once())
+      ->method('set')
+      ->with('/admin?title=foo');
+
+    $view = $this->createMock(ViewExecutable::class);
+    $view->method('id')->willReturn('dashboard_your_content');
+
+    $this->hooks->viewsAjaxDestination($view);
+    $this->hooks->viewsAjaxDestination($view);
+  }
+
+  /**
+   * Tests that other views keep their AJAX destination.
+   */
+  public function testViewsAjaxDestinationIgnoresOtherViews(): void {
+    $this->routeMatch->method('getRouteName')->willReturn('views.ajax');
+    $this->redirectDestination->expects($this->never())->method('set');
+
+    $view = $this->createMock(ViewExecutable::class);
+    $view->method('id')->willReturn('media_library');
+
+    $this->hooks->viewsAjaxDestination($view);
+  }
+
+  /**
+   * Tests that destination is kept outside views AJAX.
+   */
+  public function testViewsAjaxDestinationIgnoresOtherRoutes(): void {
+    $this->routeMatch->method('getRouteName')->willReturn('entity.user.canonical');
+    $this->redirectDestination->expects($this->never())->method('set');
+
+    $view = $this->createMock(ViewExecutable::class);
+    $view->method('id')->willReturn('dashboard_your_content');
+
+    $this->hooks->viewsAjaxDestination($view);
   }
 
 }

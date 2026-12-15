@@ -119,6 +119,9 @@ final class SharedIndexTest extends KernelTestBase {
     ]);
 
     $this->assertEmpty($storage->loadMultiple([$id]));
+    // Drupal 11.5 caches entities that were not found, so reset the cache to
+    // send the request again.
+    $storage->resetCache();
 
     $entities = $storage->loadMultiple([$id, 'site_asuminen/entity:node/2:fi']);
     $this->assertCount(2, $entities);

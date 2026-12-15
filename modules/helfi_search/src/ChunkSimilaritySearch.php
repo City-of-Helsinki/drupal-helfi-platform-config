@@ -25,6 +25,11 @@ final class ChunkSimilaritySearch {
    */
   private const int NUM_CANDIDATES = 50;
 
+  /**
+   * Prefix of the inner hits name of a chunk, followed by the chunk delta.
+   */
+  public const string INNER_HITS_PREFIX = 'chunk_';
+
   public function __construct(
     private readonly Connection $database,
     private readonly MultisiteSearch $multisiteSearch,
@@ -49,6 +54,9 @@ final class ChunkSimilaritySearch {
    * @param int|null $k
    *   Nearest neighbours per chunk. A larger value lets documents that are
    *   moderately similar to many chunks rank higher.
+   * @param bool $innerHits
+   *   Whether to return the position of the closest chunk of each hit per
+   *   entity chunk, as inner hits named INNER_HITS_PREFIX . delta.
    *
    * @return list<\Drupal\helfi_search\Elasticsearch\Hit>
    *   The Elasticsearch hits. Empty if the entity has no stored chunks.
@@ -65,20 +73,12 @@ final class ChunkSimilaritySearch {
     float $similarity,
     array $source,
     ?int $k = NULL,
+    bool $innerHits = FALSE,
   ): array {
     $k ??= $size;
     $model = EmbeddingModel::DEFAULT;
 
-    $query = $this->database->select(self::CHUNK_TABLE, 'c')
-      ->fields('c', ['vector']);
-
-    $rows = self::keyCondition($query, $entity)
-      ->condition('model', $model->value)
-      ->orderBy('delta')
-      ->execute()
-      ->fetchCol();
-
-    $vectors = array_values(array_map(Vector::unpack(...), $rows));
+    $vectors = array_map(Vector::unpack(...), $this->chunkColumn($entity, 'vector'));
     if (!$vectors) {
       return [];
     }
@@ -100,15 +100,29 @@ final class ChunkSimilaritySearch {
       ],
     ];
 
-    $knn = array_map(static fn (array $vector): array => [
-      'field' => $model->fieldPrefix() . '.vector',
-      'query_vector' => $vector,
-      'k' => $k,
-      'num_candidates' => max(self::NUM_CANDIDATES, $k),
-      // Raw cosine similarity floor.
-      'similarity' => $similarity,
-      'filter' => ['bool' => $bool],
-    ], $vectors);
+    $knn = [];
+    foreach ($vectors as $delta => $vector) {
+      $clause = [
+        'field' => $model->fieldPrefix() . '.vector',
+        'query_vector' => $vector,
+        'k' => $k,
+        'num_candidates' => max(self::NUM_CANDIDATES, $k),
+        // Raw cosine similarity floor.
+        'similarity' => $similarity,
+        'filter' => ['bool' => $bool],
+      ];
+
+      if ($innerHits) {
+        // Return the position of the closest chunk under a unique name.
+        $clause['inner_hits'] = [
+          'name' => self::INNER_HITS_PREFIX . $delta,
+          '_source' => FALSE,
+          'size' => 1,
+        ];
+      }
+
+      $knn[] = $clause;
+    }
 
     $response = $this->elasticClient->search([
       'index' => QueryBuilder::EMBEDDINGS_INDEX,
@@ -126,6 +140,38 @@ final class ChunkSimilaritySearch {
       static fn (array $hit): Hit => new Hit($hit),
       array_filter($hits, is_array(...)),
     ));
+  }
+
+  /**
+   * Gets the snippets of the entity's stored chunks.
+   *
+   * @param \Drupal\Core\Entity\ContentEntityInterface $entity
+   *   The entity.
+   *
+   * @return list<string>
+   *   The snippets by chunk delta, as used in the inner hits names.
+   */
+  public function snippets(ContentEntityInterface $entity): array {
+    return array_map(strval(...), $this->chunkColumn($entity, 'snippet'));
+  }
+
+  /**
+   * Reads a column of the entity's stored chunks.
+   *
+   * @return list<mixed>
+   *   The values ordered by delta.
+   */
+  private function chunkColumn(ContentEntityInterface $entity, string $column): array {
+    $query = $this->database->select(self::CHUNK_TABLE, 'c')
+      ->fields('c', [$column]);
+
+    $rows = self::keyCondition($query, $entity)
+      ->condition('model', EmbeddingModel::DEFAULT->value)
+      ->orderBy('delta')
+      ->execute()
+      ->fetchCol();
+
+    return array_values($rows);
   }
 
 }

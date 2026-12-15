@@ -18,6 +18,7 @@ abstract class KernelTestBase extends PlatformConfigKernelTestBase {
     'system',
     'field',
     'text',
+    'filter',
     'link',
     'user',
     'file',

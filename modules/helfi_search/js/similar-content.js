@@ -4,20 +4,23 @@
    */
   Drupal.behaviors.helfiSearchSimilarContent = {
     attach(context) {
-      once('similar-content', '[data-similar-content-tab]', context).forEach((tab) => {
-        const root = tab.closest('[data-similar-content]');
-        if (!root) {
-          return;
-        }
+      // Include the context, which is the root element in the dialog.
+      const roots = context.matches?.('[data-similar-content]') ? [context] : context.querySelectorAll('[data-similar-content]');
 
-        tab.addEventListener('click', () => {
-          const index = tab.dataset.similarContentTab;
+      once('similar-content', roots).forEach((root) => {
+        const tabs = root.querySelectorAll('[data-similar-content-tab]');
 
-          root.querySelectorAll('[data-similar-content-tab]').forEach((other) => {
-            other.setAttribute('aria-selected', String(other === tab));
-          });
-          root.querySelectorAll('[data-similar-content-panel]').forEach((panel) => {
-            panel.hidden = panel.dataset.similarContentPanel !== index;
+        tabs.forEach((tab) => {
+          tab.addEventListener('click', () => {
+            const index = tab.dataset.similarContentTab;
+
+            tabs.forEach((other) => {
+              other.setAttribute('aria-selected', String(other === tab));
+              other.classList.toggle('helfi-dialog__nav-link--active', other === tab);
+            });
+            root.querySelectorAll('[data-similar-content-panel]').forEach((panel) => {
+              panel.hidden = panel.dataset.similarContentPanel !== index;
+            });
           });
         });
       });

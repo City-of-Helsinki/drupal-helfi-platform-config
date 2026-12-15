@@ -12,6 +12,8 @@ use Drupal\helfi_platform_config\ConfigUpdate\ConfigUpdaterInterface;
 use Drupal\helfi_platform_config\ConfigUpdate\ParagraphTypeUpdater;
 use Drupal\helfi_platform_config\ClearSiteData;
 use Drupal\locale\Hook\LocaleHooks;
+use Drupal\locale\LocaleConfigManager;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
  * Hook implementations for platform config module.
@@ -30,6 +32,8 @@ class PlatformConfigHooks {
     private readonly ConfigUpdaterInterface $configUpdater,
     private readonly ParagraphTypeUpdater $paragraphTypeUpdater,
     private readonly ClearSiteData $clearSiteData,
+    #[Autowire(service: 'locale.config_manager')]
+    private readonly ?LocaleConfigManager $localeConfigManager = NULL,
   ) {
   }
 
@@ -44,7 +48,7 @@ class PlatformConfigHooks {
     }
 
     if ($this->moduleHandler->moduleExists('locale')) {
-      locale_system_set_config_langcodes();
+      $this->localeConfigManager?->updateDefaultConfigLangcodes();
     }
 
     foreach ($modules as $module) {

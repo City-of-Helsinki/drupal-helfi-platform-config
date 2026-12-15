@@ -54,7 +54,7 @@ final readonly class Recommendation {
       entityType: $hit->string('entity_type'),
       bundle: $hit->string('entity_bundle'),
       score: $hit->score(),
-      publishedAt: self::toTimestamp($hit->string('published_at')),
+      publishedAt: $hit->timestamp('published_at'),
       imageUrl: $imageUrl !== '' ? $imageUrl : NULL,
     );
   }
@@ -102,23 +102,6 @@ final readonly class Recommendation {
     return UrlHelper::isExternal($url)
       ? $url
       : rtrim($base, '/') . '/' . ltrim($url, '/');
-  }
-
-  /**
-   * Converts an indexed date to a timestamp.
-   */
-  private static function toTimestamp(string $value): ?int {
-    if ($value === '') {
-      return NULL;
-    }
-
-    if (is_numeric($value)) {
-      return (int) $value;
-    }
-
-    $timestamp = strtotime($value);
-
-    return $timestamp !== FALSE ? $timestamp : NULL;
   }
 
 }
