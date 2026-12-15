@@ -7,7 +7,7 @@ dependencies:
     - filter.format.minimal
     - node.type.announcement
   module:
-    - text
+    - text_with_summary
 id: node.announcement.body
 field_name: body
 entity_type: node

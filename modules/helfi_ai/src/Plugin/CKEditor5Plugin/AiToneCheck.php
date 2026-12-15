@@ -11,10 +11,8 @@ use Drupal\Core\Access\CsrfTokenGenerator;
 use Drupal\Core\Language\LanguageInterface;
 use Drupal\Core\Language\LanguageManagerInterface;
 use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
-use Drupal\Core\Routing\RouteMatchInterface;
 use Drupal\Core\Url;
 use Drupal\editor\EditorInterface;
-use Drupal\node\NodeInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
@@ -40,8 +38,6 @@ final class AiToneCheck extends CKEditor5PluginDefault implements ContainerFacto
    *   The CSRF token generator.
    * @param \Drupal\Core\Language\LanguageManagerInterface $languageManager
    *   The language manager.
-   * @param \Drupal\Core\Routing\RouteMatchInterface $routeMatch
-   *   The current route match.
    */
   public function __construct(
     array $configuration,
@@ -49,7 +45,6 @@ final class AiToneCheck extends CKEditor5PluginDefault implements ContainerFacto
     CKEditor5PluginDefinition $plugin_definition,
     protected readonly CsrfTokenGenerator $csrfToken,
     protected readonly LanguageManagerInterface $languageManager,
-    protected readonly RouteMatchInterface $routeMatch,
   ) {
     parent::__construct($configuration, $plugin_id, $plugin_definition);
   }
@@ -66,7 +61,6 @@ final class AiToneCheck extends CKEditor5PluginDefault implements ContainerFacto
       $plugin_definition,
       $container->get('csrf_token'),
       $container->get('language_manager'),
-      $container->get('current_route_match'),
     );
   }
 
@@ -93,17 +87,6 @@ final class AiToneCheck extends CKEditor5PluginDefault implements ContainerFacto
       // Use the content language, not the UI language.
       'langcode' => $langcode,
     ];
-
-    $node = $this->routeMatch->getParameter('node');
-
-    if (
-      $this->routeMatch->getRouteName() === 'entity.node.edit_form' &&
-      $node instanceof NodeInterface &&
-      $node->hasTranslation($langcode)
-    ) {
-      $static_plugin_config['aiToneCheck']['entityType'] = 'node';
-      $static_plugin_config['aiToneCheck']['entityId'] = (string) $node->id();
-    }
     return $static_plugin_config;
   }
 

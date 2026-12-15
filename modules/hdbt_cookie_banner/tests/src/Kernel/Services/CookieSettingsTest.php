@@ -200,7 +200,7 @@ class CookieSettingsTest extends KernelTestBase {
     ];
 
     foreach ($language_map as $langcode => $mock_url) {
-      $return_value = match($langcode) {
+      $return_value = match ($langcode) {
         'fi' => 'fi',
         'sv' => 'sv',
         default => 'en',

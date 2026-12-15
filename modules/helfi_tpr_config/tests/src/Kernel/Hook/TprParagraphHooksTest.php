@@ -47,6 +47,7 @@ class TprParagraphHooksTest extends KernelTestBase {
       'tpr_unit:tpr_unit:field_upper_content:banner' => 0,
       'tpr_unit:tpr_unit:field_content:text' => 0,
       'tpr_unit:tpr_unit:field_content:image_gallery' => 10,
+      'tpr_unit:tpr_unit:field_content:event_list' => 11,
       'tpr_unit:tpr_unit:field_lower_content:list_of_links' => 0,
       'tpr_unit:tpr_unit:field_lower_content:image_gallery' => 14,
       'tpr_service:tpr_service:field_upper_content:banner' => 0,

@@ -31,6 +31,7 @@ final class NewsArticleSchemaBuilderTest extends KernelTestBase {
     'user',
     'field',
     'text',
+    'filter',
     'taxonomy',
     'system',
     'helfi_node_news_item',

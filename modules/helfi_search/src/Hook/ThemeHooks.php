@@ -22,7 +22,7 @@ final class ThemeHooks {
       'helfi_search_similar_content' => [
         'variables' => [
           'edit_url' => NULL,
-          'markdown' => '',
+          'page' => [],
           'documents' => [],
         ],
         'template' => 'similar-content',

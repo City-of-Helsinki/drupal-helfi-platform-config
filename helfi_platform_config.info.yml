@@ -7,6 +7,7 @@ dependencies:
   - drupal:language
   - drupal:views
   - drupal:node
+  - drupal:text_with_summary
   - helfi_platform_config:helfi_platform_config
   - helfi_api_base:helfi_api_base
   - external_entities:external_entities

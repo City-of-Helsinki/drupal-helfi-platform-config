@@ -31,6 +31,7 @@ class TprUnitRenderHooksTest extends KernelTestBase {
     'media',
     'link',
     'text',
+    'filter',
     'address',
     'menu_link_content',
     'telephone',
