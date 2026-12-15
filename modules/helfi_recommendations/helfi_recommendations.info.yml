@@ -1,4 +1,4 @@
-name: 'Helfi AI recommendations'
+name: 'Helfi AI recommendations (deprecated)'
 type: module
 core_version_requirement: ^10 || ^11
 dependencies:

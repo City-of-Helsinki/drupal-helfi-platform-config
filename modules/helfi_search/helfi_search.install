@@ -8,6 +8,7 @@
 declare(strict_types=1);
 
 use Drupal\Core\Entity\FieldableEntityInterface;
+use Drupal\helfi_platform_config\Helper\BlockInstaller;
 use Drupal\helfi_search\DocumentState;
 use Drupal\helfi_search\Plugin\search_api\processor\VectorEmbeddingsProcessor;
 use Drupal\helfi_search\Recommendations\RecommendationSettings;
@@ -203,6 +204,71 @@ function helfi_search_install(bool $is_syncing): void {
       ->set('status', TRUE)
       ->save();
   }
+
+  helfi_search_install_recommendations_block();
+}
+
+/**
+ * Places the recommendations block on HDBT themed sites.
+ */
+function helfi_search_install_recommendations_block(): void {
+  if (!\Drupal::moduleHandler()->moduleExists('block')) {
+    return;
+  }
+
+  $theme = \Drupal::service('theme_handler')->getDefault();
+
+  if (!str_starts_with($theme, 'hdbt')) {
+    return;
+  }
+
+  \Drupal::service(BlockInstaller::class)->install(helfi_search_recommendations_block_configuration(), [
+    ['theme' => $theme, 'region' => 'content'],
+    ['theme' => 'stark', 'region' => 'content'],
+  ]);
+}
+
+/**
+ * Gets the recommendations block configuration.
+ *
+ * @return array<string, mixed>
+ *   The block configuration.
+ */
+function helfi_search_recommendations_block_configuration(): array {
+  return [
+    'id' => 'helfi_search_recommendations',
+    'plugin' => 'helfi_search_recommendations',
+    'provider' => 'helfi_search',
+    'settings' => [
+      'id' => 'helfi_search_recommendations',
+      'label' => 'Recommended content',
+      'label_display' => FALSE,
+      'provider' => 'helfi_search',
+    ],
+    // Allow adding blocks before the recommendations.
+    'weight' => 10,
+    'visibility' => [
+      'language' => [
+        'id' => 'language',
+        'negate' => FALSE,
+        'context_mapping' => [
+          'language' => '@language.current_language_context:language_interface',
+        ],
+        'langcodes' => [
+          'fi' => 'fi',
+          'sv' => 'sv',
+          'en' => 'en',
+        ],
+      ],
+      // The block checks the entity itself. This keeps it away from pages
+      // that cannot have recommendations.
+      'request_path' => [
+        'id' => 'request_path',
+        'negate' => FALSE,
+        'pages' => "/node/*\r\n/tpr-service/*",
+      ],
+    ],
+  ];
 }
 
 /**
@@ -643,4 +709,20 @@ function helfi_search_update_11029(): void {
   if ($default !== NULL) {
     $state->set('helfi_search.recommendations_default_show_block', (bool) $default);
   }
+}
+
+/**
+ * UHF-14057: Replace the helfi_recommendations block.
+ */
+function helfi_search_update_11030(): void {
+  if (!\Drupal::moduleHandler()->moduleExists('block')) {
+    return;
+  }
+
+  \Drupal::entityTypeManager()
+    ->getStorage('block')
+    ->load('helfirecommendationsblock')
+    ?->delete();
+
+  helfi_search_install_recommendations_block();
 }
