@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\helfi_platform_config\Kernel;
 
+use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\Core\Extension\ModuleExtensionList;
 use Drupal\helfi_platform_config\ConfigUpdate\ConfigRewriter;
 use Drupal\helfi_platform_config\HelfiPlatformConfigServiceProvider;
@@ -31,6 +32,7 @@ class HelfiPlatformConfigServiceProviderTest extends KernelTestBase {
    */
   public function testServiceDefinitionAlter() {
     $serviceProvider = new HelfiPlatformConfigServiceProvider();
+    $this->assertInstanceOf(ContainerBuilder::class, $this->container);
     $serviceProvider->alter($this->container);
     $this->assertInstanceOf(ConfigRewriter::class, $this->container->get('config_rewrite.config_rewriter'));
     $this->assertInstanceOf(QueryResultParser::class, $this->container->get('elasticsearch_connector.query_result_parser'));

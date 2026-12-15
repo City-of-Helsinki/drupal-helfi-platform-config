@@ -71,8 +71,6 @@ export default class aiToneCheckUi extends Plugin {
 			body: JSON.stringify({
 				text,
 				langcode: config.langcode,
-				entityType: config.entityType,
-				entityId: config.entityId,
 			}),
 			signal: controller.signal,
 		});
@@ -145,11 +143,12 @@ export default class aiToneCheckUi extends Plugin {
 	 */
 	_openCheck(editors, title, summary = false) {
 		this._sections = editors.map((editor) => ({ editor, load: null, suggestion: undefined }));
+		this._pageCheck = summary;
 
 		const controller = new AbortController();
 		this._controller = controller;
 		this._element = document.createElement('div');
-		this._element.innerHTML = '<div class="ai-tone"><div class="ai-tone__section"></div></div>';
+		this._element.innerHTML = '<div class="helfi-dialog__layout ai-tone"><div class="ai-tone__section"></div></div>';
 
 		// Stop the running checks when the dialog closes.
 		this._element.addEventListener(
@@ -167,11 +166,11 @@ export default class aiToneCheckUi extends Plugin {
 		// List the texts when there is more than one.
 		if (editors.length > 1) {
 			const nav = document.createElement('nav');
-			nav.className = 'ai-tone__sections';
+			nav.className = 'helfi-dialog__nav';
 			editors.forEach((_editor, index) => {
 				const link = document.createElement('button');
 				link.type = 'button';
-				link.className = 'ai-tone__section-link';
+				link.className = 'helfi-dialog__nav-link';
 				link.autofocus = index === 0;
 				link.innerHTML = `<span>${Drupal.t('@number. suggestion', { '@number': index + 1 }, { context: 'Helfi AI' })}</span>`;
 				link.addEventListener('click', () => this._selectSection(index));
@@ -213,8 +212,8 @@ export default class aiToneCheckUi extends Plugin {
 		const section = this._sections[index];
 		this._activeSection = index;
 
-		root.querySelectorAll('.ai-tone__section-link').forEach((link, i) => {
-			link.classList.toggle('ai-tone__section-link--active', i === index);
+		root.querySelectorAll('.helfi-dialog__nav-link').forEach((link, i) => {
+			link.classList.toggle('helfi-dialog__nav-link--active', i === index);
 		});
 
 		if (section.suggestion === undefined) {
@@ -259,7 +258,7 @@ export default class aiToneCheckUi extends Plugin {
 		} else {
 			// Show the original text without the suggestion column.
 			element = this._comparisonElement();
-			element.querySelector('.ai-tone__column--suggestion').remove();
+			element.querySelector('[data-pane="comparison-suggestion"]').closest('.helfi-dialog__column').remove();
 			element.querySelector('[data-pane="comparison-original"]').innerHTML = section.original;
 			const message = document.createElement('span');
 			message.className = 'ai-tone__decision';
@@ -295,6 +294,7 @@ export default class aiToneCheckUi extends Plugin {
 	 * Show the result of a text in the sidebar.
 	 */
 	_markSection(index) {
+		this._updateDone();
 		const { suggestion } = this._sections[index];
 		const state = suggestion === null ? 'unchanged' : suggestion?.status;
 		const icons = {
@@ -308,7 +308,7 @@ export default class aiToneCheckUi extends Plugin {
 			unchanged: Drupal.t('No changes', {}, { context: 'Helfi AI' }),
 		};
 
-		const link = this._element.querySelectorAll('.ai-tone__section-link')[index];
+		const link = this._element.querySelectorAll('.helfi-dialog__nav-link')[index];
 		link?.querySelector('.ai-tone__section-status')?.remove();
 		if (!icons[state] || !link) {
 			return;
@@ -320,18 +320,33 @@ export default class aiToneCheckUi extends Plugin {
 	}
 
 	/**
+	 * Mark the page tone check done once every text is decided.
+	 */
+	_updateDone() {
+		const input = document.querySelector('input[name="helfi_ai_tone_check_done"]');
+		if (!input || !this._pageCheck) {
+			return;
+		}
+		// Texts without suggestions count as decided.
+		const decided = this._sections.every(
+			({ suggestion }) => suggestion === null || ['accepted', 'rejected'].includes(suggestion?.status),
+		);
+		input.value = decided ? '1' : '';
+	}
+
+	/**
 	 * Build the suggestion and original columns with an actions bar.
 	 */
 	_comparisonElement() {
 		const element = document.createElement('div');
 		element.className = 'ai-tone__suggestion';
 		element.innerHTML = `
-			<div class="ai-tone__comparison">
-				<div class="ai-tone__column ai-tone__column--suggestion">
+			<div class="helfi-dialog__columns">
+				<div class="helfi-dialog__column helfi-dialog__column--highlight">
 					<h3 class="helfi-dialog__heading">${Drupal.t('Suggestion', {}, { context: 'Helfi AI' })}</h3>
 					<div class="ai-tone__pane ck-content" data-pane="comparison-suggestion"></div>
 				</div>
-				<div class="ai-tone__column">
+				<div class="helfi-dialog__column">
 					<h3 class="helfi-dialog__heading">${Drupal.t('Original', {}, { context: 'Helfi AI' })}</h3>
 					<div class="ai-tone__pane ck-content" data-pane="comparison-original"></div>
 				</div>
@@ -358,21 +373,32 @@ export default class aiToneCheckUi extends Plugin {
 		};
 		renderDiff();
 
-		// Scroll both texts together.
-		let syncing = null;
+		// Scroll both texts together. Only the pane the user interacts with
+		// drives the sync, so the follower's own scroll events never write back
+		// and interrupt the driver's smooth or momentum scrolling.
+		let driver = null;
 		panes.forEach((pane, i) => {
 			const other = panes[1 - i];
-			pane.addEventListener('scroll', () => {
-				if (syncing === pane) {
-					return;
-				}
-				const range = pane.scrollHeight - pane.clientHeight;
-				syncing = other;
-				other.scrollTop = range > 0 ? (pane.scrollTop / range) * (other.scrollHeight - other.clientHeight) : 0;
-				requestAnimationFrame(() => {
-					syncing = null;
-				});
+			['pointerenter', 'pointerdown', 'wheel', 'touchstart', 'keydown', 'focusin'].forEach((type) => {
+				pane.addEventListener(
+					type,
+					() => {
+						driver = pane;
+					},
+					{ passive: true },
+				);
 			});
+			pane.addEventListener(
+				'scroll',
+				() => {
+					if (driver !== pane) {
+						return;
+					}
+					const range = pane.scrollHeight - pane.clientHeight;
+					other.scrollTop = range > 0 ? (pane.scrollTop / range) * (other.scrollHeight - other.clientHeight) : 0;
+				},
+				{ passive: true },
+			);
 		});
 
 		const actions = element.querySelector('.helfi-dialog__actions');

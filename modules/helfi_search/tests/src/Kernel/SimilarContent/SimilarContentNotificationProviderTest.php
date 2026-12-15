@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\helfi_search\Kernel\SimilarContent;
 
+use Drupal\Component\Serialization\Json;
 use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Database\Connection;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\entity_test\Entity\EntityTestMulRevPub;
 use Drupal\helfi_platform_config\MultisiteSearch;
+use Drupal\helfi_search\EmbeddingModel;
 use Drupal\helfi_search\SimilarContent\EntityNotifications\SimilarContentNotificationProvider;
 use Drupal\helfi_search\Pipeline\Chunk;
 use Drupal\helfi_search\SimilarContent\SimilarContentFinder;
@@ -59,12 +61,15 @@ class SimilarContentNotificationProviderTest extends KernelTestBase {
   public function testSimilarContent(): void {
     $entity = EntityTestMulRevPub::create();
     $entity->save();
-    $this->fillChunks($entity, [new Chunk(text: 'First'), new Chunk(text: 'Second')]);
+    $this->fillChunks($entity, [
+      new Chunk(text: 'First', snippet: 'First'),
+      new Chunk(text: 'Second', snippet: 'Second'),
+    ]);
 
     $history = [];
     $provider = $this->createProvider([
       $this->createElasticsearchResponse([
-        'hits' => ['hits' => [['_id' => 'entity:node/1:en'], ['_id' => 'entity:node/2:en']]],
+        'hits' => ['hits' => [$this->hit('entity:node/1:en'), $this->hit('entity:node/2:en')]],
       ]),
     ], $history);
 
@@ -85,6 +90,7 @@ class SimilarContentNotificationProviderTest extends KernelTestBase {
     $attributes = $url->getOption('attributes');
     $this->assertContains('use-ajax', $attributes['class']);
     $this->assertSame('modal', $attributes['data-dialog-type']);
+    $this->assertSame('helfi-dialog', Json::decode($attributes['data-dialog-options'])['classes']['ui-dialog']);
     $this->assertContains('user.permissions', $cacheability->getCacheContexts());
   }
 
@@ -125,6 +131,24 @@ class SimilarContentNotificationProviderTest extends KernelTestBase {
     $this->assertContains('user.permissions', $cacheability->getCacheContexts());
     // Similar content is not searched.
     $this->assertEmpty($history);
+  }
+
+  /**
+   * Builds a hit with a chunk matching the first chunk of the entity.
+   *
+   * @return array<string, mixed>
+   *   The hit.
+   */
+  private function hit(string $id): array {
+    $fieldPrefix = EmbeddingModel::DEFAULT->fieldPrefix();
+
+    return [
+      '_id' => $id,
+      '_source' => [$fieldPrefix => [['content' => 'Similar']]],
+      'inner_hits' => [
+        'chunk_0' => ['hits' => ['hits' => [['_nested' => ['field' => $fieldPrefix, 'offset' => 0]]]]],
+      ],
+    ];
   }
 
   /**
