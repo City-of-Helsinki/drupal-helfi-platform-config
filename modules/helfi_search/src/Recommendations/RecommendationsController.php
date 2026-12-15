@@ -11,6 +11,8 @@ use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Language\LanguageInterface;
 use Drupal\Core\Language\LanguageManagerInterface;
+use Drupal\Core\Session\AccountInterface;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\helfi_platform_config\MultisiteContentId;
 use Drupal\helfi_search\Recommendations\DTO\Recommendation;
 use Elastic\Elasticsearch\Exception\ElasticsearchException;
@@ -38,6 +40,7 @@ final readonly class RecommendationsController implements ContainerInjectionInte
     private RecommendationFinder $finder,
     private RecommendationSettings $settings,
     private LanguageManagerInterface $languageManager,
+    private AccountInterface $currentUser,
   ) {
   }
 
@@ -68,7 +71,7 @@ final readonly class RecommendationsController implements ContainerInjectionInte
     }
 
     $cache = (new CacheableMetadata())
-      ->addCacheContexts(['languages:language_content', 'url.path'])
+      ->addCacheContexts(['languages:language_content', 'url.path', 'user.permissions'])
       ->addCacheableDependency($entity)
       ->mergeCacheMaxAge(self::MAX_AGE);
 
@@ -100,6 +103,13 @@ final readonly class RecommendationsController implements ContainerInjectionInte
 
     if (!$build['#rows']) {
       $cache->mergeCacheMaxAge(self::EMPTY_MAX_AGE);
+
+      // Tell administrators why the block is empty.
+      if ($this->currentUser->hasPermission('administer helfi_search')) {
+        $build['#no_results_message'] = new TranslatableMarkup('No recommended content has been created for this page yet.', options: [
+          'context' => 'Helfi search recommendations',
+        ]);
+      }
     }
 
     $cache->applyTo($build);

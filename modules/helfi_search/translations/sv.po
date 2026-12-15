@@ -44,3 +44,7 @@ msgstr "Tillåtna innehållstyper för rekommendationer"
 msgctxt "Helfi search recommendations"
 msgid "Service"
 msgstr "Tjänstsidan"
+
+msgctxt "Helfi search recommendations"
+msgid "No recommended content has been created for this page yet."
+msgstr "Inget rekommenderat innehåll har skapats för denna sida ännu."

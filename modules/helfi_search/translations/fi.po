@@ -83,3 +83,7 @@ msgstr "Sisältötyypit, joita käytetään suositteluissa"
 msgctxt "Helfi search recommendations"
 msgid "Service"
 msgstr "Palvelusivu"
+
+msgctxt "Helfi search recommendations"
+msgid "No recommended content has been created for this page yet."
+msgstr "Tälle sivulle ei ole vielä luotu suositeltuja sisältöjä."

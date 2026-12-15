@@ -14,6 +14,7 @@ use Drupal\helfi_search\Recommendations\RecommendationsController;
 use Drupal\Tests\helfi_api_base\Traits\EnvironmentResolverTrait;
 use Drupal\Tests\helfi_platform_config\Kernel\KernelTestBase;
 use Drupal\Tests\helfi_platform_config\Traits\ElasticTrait;
+use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\Tests\helfi_search\Traits\EmbeddingStoreTrait;
 use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Psr7\Request;
@@ -31,6 +32,7 @@ class RecommendationsControllerTest extends KernelTestBase {
   use ElasticTrait;
   use EmbeddingStoreTrait;
   use EnvironmentResolverTrait;
+  use UserCreationTrait;
 
   /**
    * {@inheritdoc}
@@ -128,7 +130,8 @@ class RecommendationsControllerTest extends KernelTestBase {
     $this->assertArrayNotHasKey('image', $page);
 
     $this->assertSame(RecommendationsController::MAX_AGE, $build['#cache']['max-age']);
-    $this->assertSame(['languages:language_content', 'url.path'], $build['#cache']['contexts']);
+    $this->assertSame(['languages:language_content', 'url.path', 'user.permissions'], $build['#cache']['contexts']);
+    $this->assertArrayNotHasKey('#no_results_message', $build);
     // Recommended documents are invalidated when they are reindexed.
     $this->assertSame([
       ...$entity->getCacheTags(),
@@ -196,6 +199,8 @@ class RecommendationsControllerTest extends KernelTestBase {
       static fn (string $tag): string => explode(':', $tag)[0],
       $build['#cache']['tags'],
     ));
+    // Only administrators see why the block is empty.
+    $this->assertArrayNotHasKey('#no_results_message', $build);
   }
 
   /**
