@@ -37,6 +37,7 @@ class RecommendationFinderTest extends KernelTestBase {
     'entity_test',
     'search_api',
     'helfi_search',
+    'helfi_search_test',
   ];
 
   /**
@@ -159,8 +160,6 @@ class RecommendationFinderTest extends KernelTestBase {
 
     $this->assertContains(['ids' => ['values' => [$ownId]]], $filter['must_not']);
 
-    // The entity has no recommendation settings field, so all allowed
-    // content types and all core instances are recommended.
     $this->assertContains([
       'bool' => [
         'should' => [
@@ -180,6 +179,14 @@ class RecommendationFinderTest extends KernelTestBase {
               ],
             ],
           ],
+          [
+            'bool' => [
+              'must' => [
+                ['term' => ['entity_type' => 'entity_test_mulrevpub']],
+                ['terms' => ['entity_bundle' => ['entity_test_mulrevpub', 'fixed']]],
+              ],
+            ],
+          ],
         ],
         'minimum_should_match' => 1,
       ],
@@ -192,11 +199,26 @@ class RecommendationFinderTest extends KernelTestBase {
     $this->assertIsArray($instanceFilter);
     $this->assertContains('etusivu', $instanceFilter['terms']['instance']);
 
-    // Only news is limited by the publish date.
+    // Bundles with an age limit are limited by the publish date.
+    $ageFilters = array_filter($must, static fn (array $clause): bool => isset($clause['bool']['should'][1]['range']));
+    $this->assertCount(2, $ageFilters);
     $this->assertContains([
       'bool' => [
         'should' => [
-          ['bool' => ['must_not' => [['terms' => ['entity_bundle' => ['news_article', 'news_item']]]]]],
+          [
+            'bool' => [
+              'must_not' => [
+                [
+                  'bool' => [
+                    'must' => [
+                      ['term' => ['entity_type' => 'node']],
+                      ['term' => ['entity_bundle' => 'news_item']],
+                    ],
+                  ],
+                ],
+              ],
+            ],
+          ],
           ['range' => ['published_at' => ['gte' => 'now-365d/d']]],
         ],
         'minimum_should_match' => 1,

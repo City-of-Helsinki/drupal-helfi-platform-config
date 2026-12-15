@@ -5,75 +5,83 @@ declare(strict_types=1);
 namespace Drupal\helfi_search\Recommendations;
 
 use Drupal\Core\Entity\ContentEntityInterface;
-use Drupal\Core\Field\FieldDefinitionInterface;
+use Drupal\Core\Entity\EntityTypeBundleInfoInterface;
+use Drupal\Core\Extension\ModuleHandlerInterface;
 use Drupal\Core\State\StateInterface;
 use Drupal\helfi_api_base\Environment\EnvironmentResolverInterface;
-use Drupal\helfi_api_base\Environment\Project;
 use Drupal\helfi_api_base\Environment\ProjectRoleEnum;
+use Drupal\helfi_search\Recommendations\DTO\RecommendationSettingsBundle;
 
 /**
  * Reads the editor's recommendation settings of an entity.
  *
- * The settings are stored in the `suggested_topics_reference` field of the
- * helfi_recommendations module. Only the raw field values are read, so this
- * class is the only place that knows about the old field.
- *
- * @todo Move the settings to a field owned by helfi_search before
- *   helfi_recommendations is removed.
+ * @see \Drupal\helfi_search\Plugin\Field\FieldType\RecommendationSettingsItem
+ * @see \Drupal\helfi_search\Hook\RecommendationSettingsHooks
  */
 final readonly class RecommendationSettings {
 
   /**
-   * The field type that holds the settings.
+   * The field that holds the settings.
    */
-  public const string FIELD_TYPE = 'suggested_topics_reference';
-
-  /**
-   * State key for the default visibility of the block.
-   */
-  public const string DEFAULT_SHOW_BLOCK_STATE = 'helfi_recommendations.suggested_topics_default_show_block';
-
-  /**
-   * News bundles only recommend other news from etusivu.
-   */
-  public const array NEWS_BUNDLES = ['news_article', 'news_item'];
-
-  /**
-   * Content types that can be recommended, keyed by entity type.
-   *
-   * @todo The embeddings index has no tpr_service documents yet, so
-   *   recommendations limited to services are always empty.
-   */
-  public const array ALLOWED_CONTENT_TYPES = [
-    'node' => ['news_article', 'news_item', 'page'],
-    'tpr_service' => ['tpr_service'],
-  ];
+  public const string FIELD_NAME = 'recommendation_settings';
 
   public function __construct(
     private EnvironmentResolverInterface $environmentResolver,
     private StateInterface $state,
+    private ModuleHandlerInterface $moduleHandler,
+    private EntityTypeBundleInfoInterface $bundleInfo,
   ) {
+  }
+
+  /**
+   * Gets the bundles that opted in to the settings.
+   *
+   * @return \Drupal\helfi_search\Recommendations\DTO\RecommendationSettingsBundle[]
+   *   The bundles.
+   */
+  public function getBundles(): array {
+    $bundles = [];
+
+    foreach ($this->moduleHandler->invokeAll('helfi_recommendation_settings_bundles') as $bundle) {
+      if (!$bundle instanceof RecommendationSettingsBundle) {
+        throw new \LogicException(sprintf('$bundle must be an instance of %s, %s given.', RecommendationSettingsBundle::class, get_debug_type($bundle)));
+      }
+
+      $bundles[] = $bundle;
+    }
+
+    return $bundles;
+  }
+
+  /**
+   * Gets the settings of a bundle.
+   *
+   * @return \Drupal\helfi_search\Recommendations\DTO\RecommendationSettingsBundle|null
+   *   The settings object, or NULL if the bundle did not opt in.
+   */
+  public function getBundle(string $entityTypeId, string $bundle): ?RecommendationSettingsBundle {
+    return array_find($this->getBundles(), fn($configured) => $configured->entityType === $entityTypeId && $configured->bundle === $bundle);
   }
 
   /**
    * Whether the recommendations are shown on the entity.
    */
   public function showBlock(ContentEntityInterface $entity): bool {
-    $values = $this->getValues($entity);
-
     // Entities without the settings field don't get recommendations.
-    if ($values === NULL) {
+    if (!$entity->hasField(self::FIELD_NAME)) {
       return FALSE;
     }
 
-    foreach ($values as $value) {
-      if (isset($value['show_block'])) {
-        return (bool) $value['show_block'];
-      }
-    }
+    $value = $this->getValue($entity)['show_block'] ?? NULL;
 
-    // Default for entities that don't have a value saved yet.
-    return (bool) $this->state->get(self::DEFAULT_SHOW_BLOCK_STATE, TRUE);
+    return $value !== NULL ? (bool) $value : $this->defaultShowBlock();
+  }
+
+  /**
+   * Whether the recommendations are shown on entities without a saved value.
+   */
+  public function defaultShowBlock(): bool {
+    return (bool) $this->state->get('helfi_search.recommendations_default_show_block', TRUE);
   }
 
   /**
@@ -83,12 +91,15 @@ final readonly class RecommendationSettings {
    *   The instance names.
    */
   public function instances(ContentEntityInterface $entity): array {
-    if (self::isNews($entity)) {
-      return [Project::ETUSIVU];
+    // Bundle configuration can fix allowed instances.
+    $fixed = $this->getBundle($entity->getEntityTypeId(), $entity->bundle())?->instances;
+    if ($fixed !== NULL) {
+      return $fixed;
     }
 
-    $allowed = $this->getCoreInstances();
-    $selected = array_values(array_intersect($this->getOption($entity, 'instances'), $allowed));
+    $allowed = array_keys($this->instanceOptions());
+    $stored = $this->getValue($entity)['instances'] ?? [];
+    $selected = is_array($stored) ? array_values(array_intersect(array_filter($stored, is_string(...)), $allowed)) : [];
 
     return $selected ?: $allowed;
   }
@@ -100,67 +111,38 @@ final readonly class RecommendationSettings {
    *   Bundles, keyed by entity type.
    */
   public function contentTypes(ContentEntityInterface $entity): array {
-    if (self::isNews($entity)) {
-      return ['node' => self::NEWS_BUNDLES];
+    $fixed = $this->getBundle($entity->getEntityTypeId(), $entity->bundle())?->contentTypes;
+    if ($fixed !== NULL) {
+      return $fixed;
     }
 
+    $allowed = $this->allowedContentTypes();
+    $stored = $this->getValue($entity)['content_types'] ?? [];
     $contentTypes = [];
 
-    foreach ($this->getOption($entity, 'content_types') as $option) {
-      [$entityType, $bundle] = explode('|', $option, 2) + [1 => ''];
+    foreach (is_array($stored) ? $stored : [] as $entityType => $bundles) {
+      $selected = is_array($bundles) ? array_values(array_intersect($allowed[$entityType] ?? [], $bundles)) : [];
 
-      if (in_array($bundle, self::ALLOWED_CONTENT_TYPES[$entityType] ?? [], TRUE)) {
-        $contentTypes[$entityType][] = $bundle;
+      if ($selected) {
+        $contentTypes[$entityType] = $selected;
       }
     }
 
-    return $contentTypes ?: self::ALLOWED_CONTENT_TYPES;
+    return $contentTypes ?: $allowed;
   }
 
   /**
-   * Whether the entity is news content.
-   */
-  private static function isNews(ContentEntityInterface $entity): bool {
-    return $entity->getEntityTypeId() === 'node' && in_array($entity->bundle(), self::NEWS_BUNDLES, TRUE);
-  }
-
-  /**
-   * Gets the names of core instances.
+   * Gets the instances that can be selected.
    *
-   * @return string[]
-   *   The instance names.
+   * @return array<string, \Drupal\Core\StringTranslation\TranslatableMarkup>
+   *   Labels of core instances, keyed by the instance name.
    */
-  private function getCoreInstances(): array {
-    $instances = [];
+  public function instanceOptions(): array {
+    $options = [];
 
     foreach ($this->environmentResolver->getProjects() as $name => $project) {
       if ($project->hasRole(ProjectRoleEnum::Core)) {
-        $instances[] = (string) $name;
-      }
-    }
-
-    return $instances;
-  }
-
-  /**
-   * Gets the enabled values of a multi-value option.
-   *
-   * @return string[]
-   *   The enabled values.
-   */
-  private function getOption(ContentEntityInterface $entity, string $property): array {
-    $options = [];
-
-    foreach ($this->getValues($entity) ?? [] as $value) {
-      if (!is_array($value[$property] ?? NULL)) {
-        continue;
-      }
-
-      // Checkbox values: unchecked options are stored as 0.
-      foreach ($value[$property] as $option) {
-        if (is_string($option) && $option !== '') {
-          $options[] = $option;
-        }
+        $options[(string) $name] = $project->label();
       }
     }
 
@@ -168,29 +150,52 @@ final readonly class RecommendationSettings {
   }
 
   /**
-   * Gets the raw values of the settings fields.
+   * Content types that can be recommended.
    *
-   * @return list<array<string, mixed>>|null
-   *   The field item values, or NULL if the entity has no settings field.
+   * These are the bundles that opted in to the settings.
+   *
+   * @return array<string, string[]>
+   *   Bundles, keyed by entity type.
    */
-  private function getValues(ContentEntityInterface $entity): ?array {
-    $fields = array_filter(
-      $entity->getFieldDefinitions(),
-      static fn (FieldDefinitionInterface $definition): bool => $definition->getType() === self::FIELD_TYPE,
-    );
+  public function allowedContentTypes(): array {
+    $contentTypes = [];
 
-    if (!$fields) {
-      return NULL;
+    foreach ($this->getBundles() as $bundle) {
+      $contentTypes[$bundle->entityType][] = $bundle->bundle;
     }
 
-    $values = [];
-    foreach (array_keys($fields) as $name) {
-      foreach ($entity->get($name)->getValue() as $value) {
-        $values[] = $value;
-      }
+    return $contentTypes;
+  }
+
+  /**
+   * Gets the content types that can be selected.
+   *
+   * @return array<string, array<string, string|\Stringable>>
+   *   Bundle labels, keyed by entity type and bundle.
+   */
+  public function contentTypeOptions(): array {
+    $options = [];
+
+    foreach ($this->getBundles() as $bundle) {
+      $info = $this->bundleInfo->getBundleInfo($bundle->entityType);
+      $options[$bundle->entityType][$bundle->bundle] = $bundle->label ?? $info[$bundle->bundle]['label'] ?? $bundle->bundle;
     }
 
-    return $values;
+    return $options;
+  }
+
+  /**
+   * Gets the stored settings.
+   *
+   * @return array<string, mixed>
+   *   The field item value, or an empty array.
+   */
+  private function getValue(ContentEntityInterface $entity): array {
+    if (!$entity->hasField(self::FIELD_NAME)) {
+      return [];
+    }
+
+    return $entity->get(self::FIELD_NAME)->first()?->getValue() ?? [];
   }
 
 }

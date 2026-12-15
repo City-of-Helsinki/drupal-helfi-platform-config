@@ -118,7 +118,7 @@ final readonly class RecommendationsController implements ContainerInjectionInte
       'title' => $recommendation->title,
       'url' => $recommendation->url,
       // Templates show the publish date and a news label for dated rows.
-      'published_at' => in_array($recommendation->bundle, RecommendationSettings::NEWS_BUNDLES, TRUE)
+      'published_at' => $this->settings->getBundle($recommendation->entityType, $recommendation->bundle)?->showPublishDate
         ? $recommendation->publishedAt
         : NULL,
     ];

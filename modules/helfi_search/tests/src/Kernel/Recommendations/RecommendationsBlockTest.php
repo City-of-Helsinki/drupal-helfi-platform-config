@@ -6,10 +6,9 @@ namespace Drupal\Tests\helfi_search\Kernel\Recommendations;
 
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\entity_test\Entity\EntityTestMulRevPub;
-use Drupal\field\Entity\FieldConfig;
-use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\helfi_platform_config\EntityVersionMatcher;
 use Drupal\helfi_search\Plugin\Block\RecommendationsBlock;
+use Drupal\helfi_search\Recommendations\RecommendationSettings;
 use Drupal\Tests\helfi_platform_config\Kernel\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use PHPUnit\Framework\Attributes\Group;
@@ -33,8 +32,8 @@ class RecommendationsBlockTest extends KernelTestBase {
     'entity_test',
     'search_api',
     'helfi_search',
-    // Provides the field type of the recommendation settings.
-    'helfi_recommendations',
+    // Opts the test entity in to the recommendation settings.
+    'helfi_search_test',
   ];
 
   /**
@@ -45,18 +44,6 @@ class RecommendationsBlockTest extends KernelTestBase {
 
     $this->installEntitySchema('user');
     $this->installEntitySchema('entity_test_mulrevpub');
-
-    FieldStorageConfig::create([
-      'field_name' => 'field_recommended_topics',
-      'entity_type' => 'entity_test_mulrevpub',
-      'type' => 'suggested_topics_reference',
-    ])->save();
-
-    FieldConfig::create([
-      'field_name' => 'field_recommended_topics',
-      'entity_type' => 'entity_test_mulrevpub',
-      'bundle' => 'entity_test_mulrevpub',
-    ])->save();
   }
 
   /**
@@ -75,7 +62,7 @@ class RecommendationsBlockTest extends KernelTestBase {
   public function testBuild(): void {
     $entity = EntityTestMulRevPub::create();
     $entity->save();
-    $entity->set('field_recommended_topics', ['show_block' => 1]);
+    $entity->set(RecommendationSettings::FIELD_NAME, ['show_block' => 1]);
 
     $block = $this->createBlock($entity);
     $this->assertTrue($block->access($this->createUser()));
@@ -93,7 +80,7 @@ class RecommendationsBlockTest extends KernelTestBase {
    */
   public function testAccess(): void {
     $entity = EntityTestMulRevPub::create();
-    $entity->set('field_recommended_topics', ['show_block' => 0]);
+    $entity->set(RecommendationSettings::FIELD_NAME, ['show_block' => 0]);
     $this->assertFalse($this->createBlock($entity)->access($this->createUser()));
 
     // Entities without the settings field don't show the block.

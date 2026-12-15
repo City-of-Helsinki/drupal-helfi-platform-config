@@ -110,20 +110,43 @@ final readonly class RecommendationFinder {
       ];
     }
 
-    $filter = [
-      ['bool' => ['should' => $contentTypes, 'minimum_should_match' => 1]],
-      // Leave out news that is older than a year. Other content is
-      // recommended regardless of its publish date.
-      [
+    $filter = [];
+
+    // Leave out content that is older than its bundle allows. Other content
+    // is recommended regardless of its publish date.
+    foreach ($this->settings->getBundles() as $bundle) {
+      if ($bundle->recommendedForDays === NULL) {
+        continue;
+      }
+
+      $filter[] = [
         'bool' => [
           'should' => [
-            ['bool' => ['must_not' => [['terms' => ['entity_bundle' => RecommendationSettings::NEWS_BUNDLES]]]]],
-            ['range' => ['published_at' => ['gte' => 'now-365d/d']]],
+            [
+              'bool' => [
+                'must_not' => [
+                  [
+                    'bool' => [
+                      'must' => [
+                        ['term' => ['entity_type' => $bundle->entityType]],
+                        ['term' => ['entity_bundle' => $bundle->bundle]],
+                      ],
+                    ],
+                  ],
+                ],
+              ],
+            ],
+            ['range' => ['published_at' => ['gte' => sprintf('now-%dd/d', $bundle->recommendedForDays)]]],
           ],
           'minimum_should_match' => 1,
         ],
-      ],
-    ];
+      ];
+    }
+
+    // Without known content types, recommend any content.
+    if ($contentTypes) {
+      $filter[] = ['bool' => ['should' => $contentTypes, 'minimum_should_match' => 1]];
+    }
 
     // Without known instances, recommend content from any instance.
     if ($instances = $this->settings->instances($entity)) {

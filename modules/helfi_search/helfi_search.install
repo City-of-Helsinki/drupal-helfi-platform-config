@@ -7,8 +7,10 @@
 
 declare(strict_types=1);
 
+use Drupal\Core\Entity\FieldableEntityInterface;
 use Drupal\helfi_search\DocumentState;
 use Drupal\helfi_search\Plugin\search_api\processor\VectorEmbeddingsProcessor;
+use Drupal\helfi_search\Recommendations\RecommendationSettings;
 use Drupal\language\ConfigurableLanguageManagerInterface;
 use Drupal\search_api\Entity\Index;
 use Drupal\search_api\Item\Field;
@@ -609,4 +611,36 @@ function helfi_search_update_11028(): void {
   $config->set('tracker_settings', [
     'parallel' => $settings['default'] + ['claim_timeout' => 60],
   ])->save();
+}
+
+/**
+ * UHF-14057: Install the recommendation settings field.
+ */
+function helfi_search_update_11029(): void {
+  $updateManager = \Drupal::entityDefinitionUpdateManager();
+  $fieldManager = \Drupal::service('entity_field.manager');
+
+  // The storage definitions come from
+  // \Drupal\helfi_search\Hook\RecommendationSettingsHooks.
+  foreach ($updateManager->getEntityTypes() as $entityTypeId => $entityType) {
+    if (!$entityType->entityClassImplements(FieldableEntityInterface::class)) {
+      continue;
+    }
+
+    $definition = $fieldManager->getFieldStorageDefinitions($entityTypeId)[RecommendationSettings::FIELD_NAME] ?? NULL;
+
+    if (!$definition || $updateManager->getFieldStorageDefinition(RecommendationSettings::FIELD_NAME, $entityTypeId)) {
+      continue;
+    }
+
+    $updateManager->installFieldStorageDefinition(RecommendationSettings::FIELD_NAME, $entityTypeId, 'helfi_search', $definition);
+  }
+
+  // Keep the default visibility of the block, it is hidden on some instances.
+  $state = \Drupal::state();
+  $default = $state->get('helfi_recommendations.suggested_topics_default_show_block');
+
+  if ($default !== NULL) {
+    $state->set('helfi_search.recommendations_default_show_block', (bool) $default);
+  }
 }

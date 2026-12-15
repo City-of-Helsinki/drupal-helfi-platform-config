@@ -6,11 +6,10 @@ namespace Drupal\Tests\helfi_search\Kernel\Recommendations;
 
 use Drupal\Core\Render\RendererInterface;
 use Drupal\entity_test\Entity\EntityTestMulRevPub;
-use Drupal\field\Entity\FieldConfig;
-use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\helfi_api_base\Environment\EnvironmentEnum;
 use Drupal\helfi_api_base\Environment\Project;
 use Drupal\helfi_search\Pipeline\Chunk;
+use Drupal\helfi_search\Recommendations\RecommendationSettings;
 use Drupal\helfi_search\Recommendations\RecommendationsController;
 use Drupal\Tests\helfi_api_base\Traits\EnvironmentResolverTrait;
 use Drupal\Tests\helfi_platform_config\Kernel\KernelTestBase;
@@ -46,8 +45,8 @@ class RecommendationsControllerTest extends KernelTestBase {
     'entity_test',
     'search_api',
     'helfi_search',
-    // Provides the field type of the recommendation settings.
-    'helfi_recommendations',
+    // Opts the test entity in to the recommendation settings.
+    'helfi_search_test',
   ];
 
   /**
@@ -60,18 +59,6 @@ class RecommendationsControllerTest extends KernelTestBase {
     $this->installEntitySchema('entity_test_mulrevpub');
     $this->installSchema('helfi_search', ['helfi_search_chunk']);
     $this->setActiveProject(Project::ETUSIVU, EnvironmentEnum::Local);
-
-    FieldStorageConfig::create([
-      'field_name' => 'field_recommended_topics',
-      'entity_type' => 'entity_test_mulrevpub',
-      'type' => 'suggested_topics_reference',
-    ])->save();
-
-    FieldConfig::create([
-      'field_name' => 'field_recommended_topics',
-      'entity_type' => 'entity_test_mulrevpub',
-      'bundle' => 'entity_test_mulrevpub',
-    ])->save();
   }
 
   /**
@@ -79,7 +66,7 @@ class RecommendationsControllerTest extends KernelTestBase {
    */
   public function testHidden(): void {
     $entity = EntityTestMulRevPub::create();
-    $entity->set('field_recommended_topics', ['show_block' => 0]);
+    $entity->set(RecommendationSettings::FIELD_NAME, ['show_block' => 0]);
 
     $this->expectException(AccessDeniedHttpException::class);
     $this->createController([])->content($entity);
@@ -163,8 +150,8 @@ class RecommendationsControllerTest extends KernelTestBase {
   public function testEditorSettings(): void {
     $entity = $this->createEntity([
       'show_block' => 1,
-      'instances' => ['asuminen' => 'asuminen', 'etusivu' => 0],
-      'content_types' => ['node|page' => 'node|page', 'node|news_item' => 0],
+      'instances' => ['asuminen'],
+      'content_types' => ['node' => ['page']],
     ]);
 
     $history = [];
@@ -235,8 +222,7 @@ class RecommendationsControllerTest extends KernelTestBase {
     $entity->save();
     $this->fillChunks($entity, [new Chunk(text: 'First')]);
 
-    // The value is not saved: saving would create a suggested topics entity.
-    $entity->set('field_recommended_topics', $settings);
+    $entity->set(RecommendationSettings::FIELD_NAME, $settings);
 
     return $entity;
   }
