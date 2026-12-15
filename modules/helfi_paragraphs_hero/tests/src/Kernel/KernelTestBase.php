@@ -26,6 +26,7 @@ class KernelTestBase extends CoreKernelTestBase {
     'focal_point',
     'hdbt_admin_tools',
     'entity_reference_revisions',
+    'diff',
     'helfi_api_base',
     'helfi_media',
     'helfi_paragraphs_hero',
