@@ -137,10 +137,10 @@ class RecommendationSettingsFieldTest extends KernelTestBase {
     $this->assertInstanceOf(WidgetInterface::class, $widget);
     $this->assertSame([
       [
+        'show_in_recommendations' => FALSE,
         'show_block' => TRUE,
         'instances' => ['asuminen'],
         'content_types' => ['node' => ['page']],
-        'show_in_recommendations' => FALSE,
       ],
     ], $widget->massageFormValues([
       [

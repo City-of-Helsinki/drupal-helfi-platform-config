@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Drupal\Tests\helfi_platform_config\Unit\EventSubscriber;
 
 use Drupal\elasticsearch_connector\Event\BaseParamsEvent;
-use Drupal\elasticsearch_connector\Event\DeleteParamsEvent;
 use Drupal\elasticsearch_connector\Event\IndexParamsEvent;
 use Drupal\helfi_platform_config\EventSubscriber\ElasticsearchParamsSubscriber;
 use Drupal\helfi_platform_config\MultisiteSearch;
@@ -44,7 +43,6 @@ class ElasticsearchParamsSubscriberTest extends UnitTestCase {
    * @var array<string, mixed>
    */
   protected array $params;
-
 
   /**
    * {@inheritdoc}
