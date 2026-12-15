@@ -195,6 +195,9 @@ class RecommendationFinderTest extends KernelTestBase {
     $must = $filter['must'];
     $this->assertIsArray($must);
 
+    // Content that is hidden from recommendations is left out.
+    $this->assertContains(['bool' => ['must_not' => [['term' => ['recommendable' => FALSE]]]]], $must);
+
     $instanceFilter = array_find($must, static fn (array $clause): bool => isset($clause['terms']['instance']));
     $this->assertIsArray($instanceFilter);
     $this->assertContains('etusivu', $instanceFilter['terms']['instance']);

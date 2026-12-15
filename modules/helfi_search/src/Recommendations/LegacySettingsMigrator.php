@@ -153,12 +153,19 @@ final readonly class LegacySettingsMigrator {
       return [];
     }
 
-    $rows = $this->database->select($tables['source'], 's')
+    $query = $this->database->select($tables['source'], 's')
       ->fields('s')
-      ->condition('entity_id', $ids, 'IN')
-      ->condition('deleted', 0)
-      ->execute()
-      ->fetchAll(FetchAs::Associative);
+      ->condition('s.entity_id', $ids, 'IN')
+      ->condition('s.deleted', 0);
+
+    // The legacy field stores 'Show this page in recommendations for other
+    // pages' as the status of the referenced suggested topics entity.
+    if ($this->database->schema()->tableExists('suggested_topics')) {
+      $query->leftJoin('suggested_topics', 'st', sprintf('[st].[uuid] = [s].[%s]', $source['target_id']));
+      $query->addField('st', 'status', 'legacy_status');
+    }
+
+    $rows = $query->execute()->fetchAll(FetchAs::Associative);
 
     $transaction = $this->database->startTransaction();
 
@@ -175,6 +182,7 @@ final readonly class LegacySettingsMigrator {
         'revision_id',
         'langcode',
         'delta',
+        $target['show_in_recommendations'],
         $target['show_block'],
         $target['instances'],
         $target['content_types'],
@@ -188,6 +196,7 @@ final readonly class LegacySettingsMigrator {
           $row['revision_id'],
           $row['langcode'],
           $row['delta'],
+          $row['legacy_status'] ?? NULL,
           $row[$source['show_block']] ?? NULL,
           serialize(self::toList($row[$source['instances']] ?? NULL)),
           serialize(self::toContentTypes($row[$source['content_types']] ?? NULL)),

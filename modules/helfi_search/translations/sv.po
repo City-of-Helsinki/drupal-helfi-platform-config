@@ -18,6 +18,10 @@ msgid "Instances to show recommendations from"
 msgstr "Instanser att visa rekommendationer från"
 
 msgctxt "Helfi search recommendations"
+msgid "Show this page in recommendations for other pages"
+msgstr "Visa denna sida i rekommendationer för andra sidor"
+
+msgctxt "Helfi search recommendations"
 msgid "Show automatically recommended content on this page"
 msgstr "Visa automatiskt rekommenderat innehåll på denna sida"
 

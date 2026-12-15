@@ -14,6 +14,8 @@ use Drupal\Core\TypedData\MapDataDefinition;
 /**
  * Stores the editor's recommendation settings of an entity.
  *
+ * @property bool|int|null $show_in_recommendations
+ *   Whether the entity is recommended on other pages. NULL counts as TRUE.
  * @property bool|int|null $show_block
  *   Whether the recommendations are shown. NULL uses the default.
  * @property string[]|null $instances
@@ -37,6 +39,9 @@ final class RecommendationSettingsItem extends FieldItemBase {
    * {@inheritdoc}
    */
   public static function propertyDefinitions(FieldStorageDefinitionInterface $field_definition): array {
+    $properties['show_in_recommendations'] = DataDefinition::create('boolean')
+      ->setLabel(new TranslatableMarkup('Show this page in recommendations for other pages', options: ['context' => 'Helfi search recommendations']));
+
     $properties['show_block'] = DataDefinition::create('boolean')
       ->setLabel(new TranslatableMarkup('Show automatically recommended content on this page', options: ['context' => 'Helfi search recommendations']));
 
@@ -65,6 +70,11 @@ final class RecommendationSettingsItem extends FieldItemBase {
   public static function schema(FieldStorageDefinitionInterface $field_definition): array {
     return [
       'columns' => [
+        'show_in_recommendations' => [
+          'type' => 'int',
+          'size' => 'tiny',
+          'not null' => FALSE,
+        ],
         'show_block' => [
           'type' => 'int',
           'size' => 'tiny',
@@ -90,7 +100,8 @@ final class RecommendationSettingsItem extends FieldItemBase {
    * {@inheritdoc}
    */
   public function isEmpty(): bool {
-    return $this->get('show_block')->getValue() === NULL
+    return $this->get('show_in_recommendations')->getValue() === NULL
+      && $this->get('show_block')->getValue() === NULL
       && !$this->get('instances')->getValue()
       && !$this->get('content_types')->getValue();
   }

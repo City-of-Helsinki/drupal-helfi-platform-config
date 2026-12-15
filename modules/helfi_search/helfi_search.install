@@ -10,6 +10,7 @@ declare(strict_types=1);
 use Drupal\Core\Entity\FieldableEntityInterface;
 use Drupal\helfi_platform_config\Helper\BlockInstaller;
 use Drupal\helfi_search\DocumentState;
+use Drupal\helfi_search\Plugin\search_api\processor\RecommendableProcessor;
 use Drupal\helfi_search\Plugin\search_api\processor\VectorEmbeddingsProcessor;
 use Drupal\helfi_search\Recommendations\RecommendationSettings;
 use Drupal\language\ConfigurableLanguageManagerInterface;
@@ -725,4 +726,39 @@ function helfi_search_update_11030(): void {
     ?->delete();
 
   helfi_search_install_recommendations_block();
+}
+
+/**
+ * UHF-14057: Add the recommendable field to the embeddings index.
+ */
+function helfi_search_update_11031(): void {
+  $index = Index::load('embeddings');
+
+  if (!$index) {
+    return;
+  }
+
+  $changed = FALSE;
+
+  if (!$index->isValidProcessor('helfi_search_recommendable')) {
+    $plugin_helper = \Drupal::service('search_api.plugin_helper');
+    $index->addProcessor(
+      $plugin_helper->createProcessorPlugin($index, 'helfi_search_recommendable')
+    );
+    $changed = TRUE;
+  }
+
+  if (!$index->getField('recommendable')) {
+    $field = (new Field($index, 'recommendable'))
+      ->setType('boolean')
+      ->setPropertyPath(RecommendableProcessor::PROPERTY)
+      ->setLabel('Recommendable');
+    $index->addField($field);
+    $changed = TRUE;
+  }
+
+  if ($changed) {
+    $index->save();
+    $index->reindex();
+  }
 }

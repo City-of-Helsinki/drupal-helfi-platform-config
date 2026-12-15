@@ -57,6 +57,10 @@ msgid "Instances to show recommendations from"
 msgstr "Instanssit, joista haetaan suositeltavia sisältöjä"
 
 msgctxt "Helfi search recommendations"
+msgid "Show this page in recommendations for other pages"
+msgstr "Näytä tämä sivu muiden sivujen suositteluissa"
+
+msgctxt "Helfi search recommendations"
 msgid "Show automatically recommended content on this page"
 msgstr "Näytä automaattisesti suositellut sisällöt tällä sivulla"
 

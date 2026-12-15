@@ -110,7 +110,10 @@ final readonly class RecommendationFinder {
       ];
     }
 
-    $filter = [];
+    $filter = [
+      // Leave out content that editors hid from recommendations.
+      ['bool' => ['must_not' => [['term' => ['recommendable' => FALSE]]]]],
+    ];
 
     // Leave out content that is older than its bundle allows. Other content
     // is recommended regardless of its publish date.

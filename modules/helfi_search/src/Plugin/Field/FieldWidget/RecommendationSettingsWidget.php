@@ -78,6 +78,12 @@ final class RecommendationSettingsWidget extends WidgetBase {
       '#title' => new TranslatableMarkup('Automatically recommended content', options: $context),
     ];
 
+    $element['show_in_recommendations'] = [
+      '#type' => 'checkbox',
+      '#title' => new TranslatableMarkup('Show this page in recommendations for other pages', options: $context),
+      '#default_value' => $value['show_in_recommendations'] ?? TRUE,
+    ];
+
     $element['show_block'] = [
       '#type' => 'checkbox',
       '#title' => new TranslatableMarkup('Show automatically recommended content on this page', options: $context),
@@ -124,6 +130,7 @@ final class RecommendationSettingsWidget extends WidgetBase {
     $contentTypeOptions = $this->contentTypeOptions();
 
     foreach ($values as &$value) {
+      $value['show_in_recommendations'] = (bool) ($value['show_in_recommendations'] ?? FALSE);
       $value['show_block'] = (bool) ($value['show_block'] ?? FALSE);
 
       $value['instances'] = self::checkedOptions($value['instances'] ?? []);

@@ -73,6 +73,7 @@ class RecommendationSettingsFieldTest extends KernelTestBase {
   public function testStorage(): void {
     $entity = EntityTestMulRevPub::create([
       RecommendationSettings::FIELD_NAME => [
+        'show_in_recommendations' => FALSE,
         'show_block' => FALSE,
         'instances' => ['asuminen'],
         'content_types' => ['node' => ['page'], 'tpr_service' => ['tpr_service']],
@@ -82,6 +83,7 @@ class RecommendationSettingsFieldTest extends KernelTestBase {
 
     $entity = EntityTestMulRevPub::load($entity->id());
     $this->assertEquals([
+      'show_in_recommendations' => 0,
       'show_block' => 0,
       'instances' => ['asuminen'],
       'content_types' => ['node' => ['page'], 'tpr_service' => ['tpr_service']],
@@ -114,6 +116,8 @@ class RecommendationSettingsFieldTest extends KernelTestBase {
     $this->assertSame('details', $element['#type']);
     // New entities use the default visibility.
     $this->assertFalse($element['show_block']['#default_value']);
+    // New entities are recommended on other pages.
+    $this->assertTrue($element['show_in_recommendations']['#default_value']);
     // Only core instances can be selected.
     $this->assertArrayHasKey(Project::ETUSIVU, $element['instances']['#options']);
     $this->assertArrayHasKey(Project::ASUMINEN, $element['instances']['#options']);
@@ -136,9 +140,11 @@ class RecommendationSettingsFieldTest extends KernelTestBase {
         'show_block' => TRUE,
         'instances' => ['asuminen'],
         'content_types' => ['node' => ['page']],
+        'show_in_recommendations' => FALSE,
       ],
     ], $widget->massageFormValues([
       [
+        'show_in_recommendations' => 0,
         'show_block' => 1,
         'instances' => ['asuminen' => 'asuminen', 'etusivu' => 0],
         'content_types' => ['node:page' => 'node:page', 'node:news_item' => 0, 'unknown' => 'unknown'],
@@ -147,6 +153,7 @@ class RecommendationSettingsFieldTest extends KernelTestBase {
 
     // Stored values are the defaults of the widget.
     $entity->set(RecommendationSettings::FIELD_NAME, [
+      'show_in_recommendations' => FALSE,
       'show_block' => TRUE,
       'instances' => ['asuminen'],
       'content_types' => ['node' => ['page']],
@@ -155,6 +162,7 @@ class RecommendationSettingsFieldTest extends KernelTestBase {
     $display->buildForm($entity, $form, new FormState());
     $element = $form[RecommendationSettings::FIELD_NAME]['widget'][0];
     $this->assertTrue($element['show_block']['#default_value']);
+    $this->assertFalse($element['show_in_recommendations']['#default_value']);
     $this->assertSame(['asuminen'], $element['instances']['#default_value']);
     $this->assertSame(['node:page'], $element['content_types']['#default_value']);
 
