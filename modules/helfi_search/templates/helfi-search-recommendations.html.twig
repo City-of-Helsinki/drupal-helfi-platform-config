@@ -1,0 +1,9 @@
+{% if rows is not empty %}
+  <h2>{{ 'Recommended for you'|t({}, {'context': 'Helfi search recommendations'}) }}</h2>
+  <div>{{ 'Recommendations are generated automatically based on content.'|t({}, {'context': 'Helfi search recommendations'}) }}</div>
+  {% for row in rows %}
+    {% if row.published_at %}{{ row.published_at|date('Y-m-d') }}{% endif %}
+    {{ row.image }}
+    {{ link(row.title, row.url) }}
+  {% endfor %}
+{% endif %}

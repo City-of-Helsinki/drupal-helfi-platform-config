@@ -1,0 +1,10 @@
+msgid ""
+msgstr ""
+
+msgctxt "Helfi search recommendations"
+msgid "Recommended for you"
+msgstr "Rekommenderat för dig"
+
+msgctxt "Helfi search recommendations"
+msgid "Recommendations are generated automatically based on content."
+msgstr "Rekommendationer genereras automatiskt baserat på innehåll."

@@ -27,7 +27,7 @@ final class SimilarContentController extends ControllerBase {
   /**
    * Static cache so title() and view() share one query.
    *
-   * @phpstan-var array<string, \Drupal\helfi_search\SimilarContent\SimilarDocument[]>
+   * @phpstan-var array<string, \Drupal\helfi_search\SimilarContent\DTO\SimilarDocument[]>
    */
   private array $documents = [];
 
@@ -118,7 +118,7 @@ final class SimilarContentController extends ControllerBase {
   /**
    * Finds the similar documents once per translation.
    *
-   * @return \Drupal\helfi_search\SimilarContent\SimilarDocument[]
+   * @return \Drupal\helfi_search\SimilarContent\DTO\SimilarDocument[]
    *   The similar documents.
    */
   private function documents(ContentEntityInterface $translation): array {

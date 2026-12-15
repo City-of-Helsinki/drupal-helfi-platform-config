@@ -9,6 +9,7 @@ use Drupal\Core\Database\Connection;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\entity_test\Entity\EntityTestMulRevPub;
 use Drupal\helfi_platform_config\MultisiteSearch;
+use Drupal\helfi_search\ChunkSimilaritySearch;
 use Drupal\helfi_search\SimilarContent\EntityNotifications\SimilarContentNotificationProvider;
 use Drupal\helfi_search\Pipeline\Chunk;
 use Drupal\helfi_search\SimilarContent\SimilarContentFinder;
@@ -142,11 +143,11 @@ class SimilarContentNotificationProviderTest extends KernelTestBase {
     $account->method('hasPermission')->with('administer users')->willReturn($hasPermission);
 
     return new SimilarContentNotificationProvider(
-      new SimilarContentFinder(
+      new SimilarContentFinder(new ChunkSimilaritySearch(
         $this->container->get(Connection::class),
         $this->container->get(MultisiteSearch::class),
         $this->createMockElasticsearchClient($responses, $history),
-      ),
+      )),
       new NullLogger(),
       $account,
     );

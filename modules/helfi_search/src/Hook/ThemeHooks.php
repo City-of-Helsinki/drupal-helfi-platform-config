@@ -27,6 +27,13 @@ final class ThemeHooks {
         ],
         'template' => 'similar-content',
       ],
+      'helfi_search_recommendations' => [
+        'variables' => [
+          'rows' => [],
+          'entity_type' => NULL,
+        ],
+        'template' => 'helfi-search-recommendations',
+      ],
     ];
   }
 

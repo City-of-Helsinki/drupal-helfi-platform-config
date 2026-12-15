@@ -39,3 +39,16 @@ helfi_search.similar_content:
     parameters:
       entity:
         type: 'entity:{entity_type}'
+
+helfi_search.recommendations:
+  path: '/helfi-search/recommendations/{entity_type}/{entity}'
+  defaults:
+    _controller: '\Drupal\helfi_search\Recommendations\RecommendationsController::content'
+  requirements:
+    _entity_access: 'entity.view'
+    entity_type: '[a-z_]+'
+  options:
+    _htmx_route: TRUE
+    parameters:
+      entity:
+        type: 'entity:{entity_type}'

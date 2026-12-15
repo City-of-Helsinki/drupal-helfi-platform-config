@@ -39,3 +39,11 @@ msgstr "Matalan relevanssin raja-arvo"
 
 msgid "Every result gets a score between 0 and 1. When the best result of a search scores below this value, the search is reported as low relevancy."
 msgstr "Jokainen hakutulos saa pistemäärän väliltä 0–1. Jos haun paras tulos jää tämän arvon alle, haku raportoidaan matalan relevanssin hakuna."
+
+msgctxt "Helfi search recommendations"
+msgid "Recommended for you"
+msgstr "Suosituksia sinulle"
+
+msgctxt "Helfi search recommendations"
+msgid "Recommendations are generated automatically based on content."
+msgstr "Suosittelut luodaan automaattisesti sisältöjen perusteella."
