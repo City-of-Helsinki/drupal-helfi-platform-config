@@ -71,8 +71,6 @@ export default class aiToneCheckUi extends Plugin {
 			body: JSON.stringify({
 				text,
 				langcode: config.langcode,
-				entityType: config.entityType,
-				entityId: config.entityId,
 			}),
 			signal: controller.signal,
 		});
@@ -145,6 +143,7 @@ export default class aiToneCheckUi extends Plugin {
 	 */
 	_openCheck(editors, title, summary = false) {
 		this._sections = editors.map((editor) => ({ editor, load: null, suggestion: undefined }));
+		this._pageCheck = summary;
 
 		const controller = new AbortController();
 		this._controller = controller;
@@ -295,6 +294,7 @@ export default class aiToneCheckUi extends Plugin {
 	 * Show the result of a text in the sidebar.
 	 */
 	_markSection(index) {
+		this._updateDone();
 		const { suggestion } = this._sections[index];
 		const state = suggestion === null ? 'unchanged' : suggestion?.status;
 		const icons = {
@@ -317,6 +317,21 @@ export default class aiToneCheckUi extends Plugin {
 			'beforeend',
 			`<span class="ai-tone__section-status ai-tone__section-status--${state}"><span class="hel-icon hel-icon--${icons[state]}" aria-hidden="true"></span><span class="visually-hidden">${labels[state]}</span></span>`,
 		);
+	}
+
+	/**
+	 * Mark the page tone check done once every text is decided.
+	 */
+	_updateDone() {
+		const input = document.querySelector('input[name="helfi_ai_tone_check_done"]');
+		if (!input || !this._pageCheck) {
+			return;
+		}
+		// Texts without suggestions count as decided.
+		const decided = this._sections.every(
+			({ suggestion }) => suggestion === null || ['accepted', 'rejected'].includes(suggestion?.status),
+		);
+		input.value = decided ? '1' : '';
 	}
 
 	/**
