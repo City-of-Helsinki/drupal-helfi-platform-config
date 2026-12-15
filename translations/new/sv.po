@@ -40,6 +40,10 @@ msgid "Open chat"
 msgstr "Öppna chatten"
 
 msgctxt "Image viewer"
+msgid "Enlarged image"
+msgstr "Förstorad bild"
+
+msgctxt "Image viewer"
 msgid "Zoom out"
 msgstr "Zooma ut"
 

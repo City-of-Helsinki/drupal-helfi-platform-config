@@ -496,6 +496,10 @@ msgid "Open chat"
 msgstr "Avaa chat"
 
 msgctxt "Image viewer"
+msgid "Enlarged image"
+msgstr "Suurennettu kuva"
+
+msgctxt "Image viewer"
 msgid "Zoom out"
 msgstr "Loitonna"
 

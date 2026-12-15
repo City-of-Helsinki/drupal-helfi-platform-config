@@ -272,7 +272,7 @@ import Panzoom from '@panzoom/panzoom';
     dialog = document.createElement('dialog');
     dialog.className = 'image-viewer__dialog';
     dialog.tabIndex = -1;
-    dialog.setAttribute('aria-label', Drupal.t('Image viewer', {}, { context: 'Image viewer' }));
+    dialog.setAttribute('aria-label', Drupal.t('Enlarged image', {}, { context: 'Image viewer' }));
     dialog.innerHTML = `
       <div class="image-viewer__bar image-viewer__bar--top">
         <button type="button" class="image-viewer__button image-viewer__button--zoom-out">
