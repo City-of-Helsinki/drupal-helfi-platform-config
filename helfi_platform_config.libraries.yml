@@ -33,6 +33,8 @@ chat_widget:
     - core/drupalSettings
 
 image_viewer:
+  aggregate_target:
+    js: true
   version: HELFI_DEPLOYMENT_IDENTIFIER
   js:
     dist/js/imageViewer.min.js: { minified: true }
