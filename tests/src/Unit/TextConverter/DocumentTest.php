@@ -7,12 +7,12 @@ namespace Drupal\Tests\helfi_platform_config\Unit\TextConverter;
 use Drupal\Core\Render\Markup;
 use Drupal\helfi_platform_config\TextConverter\Document;
 use Drupal\Tests\UnitTestCase;
+use PHPUnit\Framework\Attributes\Group;
 
 /**
  * Tests text converter.
- *
- * @group helfi_recommendations
  */
+#[Group('helfi_platform_config')]
 class DocumentTest extends UnitTestCase {
 
   /**

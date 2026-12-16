@@ -86,5 +86,3 @@ Quite a few indexes contain fields with url aliases, and usually this data stays
 See for example:
 
 * Generic hooks that cover regular routed content entities: `Drupal\helfi_platform_config\Hook\PathAliasHooks`
-* Special handling for suggested topics: `Drupal\helfi_recommendations\Hook\PathAliasHooks`
-  * `suggestions`-index contains `suggested_topics`-entities, which are entity reference field targets from content entities (`node`, `tpr_service` etc.). The index contains url fields that come from the parent entity, so a suggested topics entity needs to be reindexed if the url alias for the parent entity changes.
