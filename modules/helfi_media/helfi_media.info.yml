@@ -9,6 +9,7 @@ dependencies:
   - drupal:path
   - drupal:responsive_image
   - focal_point:focal_point
+  # @todo UHF-13967 Remove when image viewer will be released.
   - helfi_api_base:helfi_api_base
   - helfi_image_styles:helfi_image_styles
   - helfi_platform_config:helfi_platform_config

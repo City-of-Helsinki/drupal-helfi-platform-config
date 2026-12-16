@@ -26,7 +26,7 @@ final class ImageViewerHooks {
   /**
    * Environments where the image viewer is enabled.
    *
-   * @todo UHF-13964 Remove when the image viewer is enabled in production.
+   * @todo UHF-13967 Remove when image viewer will be released.
    */
   private const array ENABLED_ENVIRONMENTS = [
     EnvironmentEnum::Local,
@@ -46,7 +46,7 @@ final class ImageViewerHooks {
    * @return bool
    *   TRUE if the image viewer is enabled.
    *
-   * @todo UHF-13964 Remove when the image viewer is enabled in production.
+   * @todo UHF-13967 Remove when image viewer will be released.
    */
   private function isEnabled(): bool {
     if (!$this->projectRoles->hasRole(ProjectRoleEnum::Core)) {

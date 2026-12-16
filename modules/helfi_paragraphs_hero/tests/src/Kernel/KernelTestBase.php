@@ -26,6 +26,7 @@ class KernelTestBase extends CoreKernelTestBase {
     'focal_point',
     'hdbt_admin_tools',
     'entity_reference_revisions',
+    // @todo UHF-13967 Remove diff & helfi_api_base once image viewer is live.
     'diff',
     'helfi_api_base',
     'helfi_media',

@@ -132,7 +132,7 @@ class ImageViewerHooksTest extends UnitTestCase {
   /**
    * The image viewer is added only on core sites in the enabled environments.
    *
-   * @todo UHF-13964 Remove when the image viewer is enabled in production.
+   * @todo UHF-13967 Remove when image viewer will be released.
    */
   #[DataProvider('environmentProvider')]
   public function testImageViewerVisibilityPerEnvironment(?string $environment, bool $core, bool $expected): void {
@@ -148,7 +148,7 @@ class ImageViewerHooksTest extends UnitTestCase {
    * @return array<string, array{0: ?string, 1: bool, 2: bool}>
    *   The environment, core role and expected visibility.
    *
-   * @todo UHF-13964 Remove when the image viewer is enabled in production.
+   * @todo UHF-13967 Remove when image viewer will be released.
    */
   public static function environmentProvider(): array {
     return [
