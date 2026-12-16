@@ -15,6 +15,7 @@ use Drupal\helfi_search\EmbeddingModel;
 use Drupal\helfi_search\Pipeline\Chunk;
 use Drupal\helfi_search\Pipeline\Document;
 use Drupal\helfi_search\Pipeline\PipelineException;
+use Drupal\helfi_search\Pipeline\RedirectException;
 use Drupal\helfi_search\Pipeline\TextPipeline;
 use Drupal\helfi_search\Queue\DTO\ClaimedDocument;
 use Drupal\helfi_search\Queue\QueueException;
@@ -301,6 +302,40 @@ class QueueManagerProcessTest extends KernelTestBase {
 
     // Document gives up after the maximum number of attempts.
     $this->assertDocumentState($entity, DocumentState::Failed, attempts: QueueManager::MAX_ATTEMPTS, changed: $this->now);
+  }
+
+  /**
+   * Tests that a redirecting document is cleaned up without re-tries.
+   */
+  public function testProcessSkipsRedirectedDocument(): void {
+    $entity = $this->createEntity();
+    $this->setDocumentState($entity, DocumentState::Embedding, markdown: 'Stale');
+    $this->fillChunks($entity, [
+      new Chunk(text: 'First'),
+      new Chunk(text: 'Second'),
+    ]);
+
+    $previous = new RedirectException('redirect');
+    $this->textPipeline->process(Argument::any())->willThrow($previous);
+    $this->expectTracking($entity);
+
+    $this->advanceTime(10);
+
+    try {
+      $this->getSut()->process(new ClaimedDocument(
+        entityType: $entity->getEntityTypeId(),
+        entityId: (string) $entity->id(),
+        langcode: 'en',
+        changed: $this->now,
+      ));
+      $this->fail('Expected a QueueException.');
+    }
+    catch (QueueException $e) {
+      $this->assertSame($previous, $e->getPrevious());
+    }
+
+    $this->assertDocumentState($entity, DocumentState::Skipped, attempts: 0, changed: $this->now, markdown: NULL);
+    $this->assertSame(0, $this->countChunks());
   }
 
   /**
