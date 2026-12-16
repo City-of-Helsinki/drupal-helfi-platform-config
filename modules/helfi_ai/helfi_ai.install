@@ -7,8 +7,20 @@
 
 declare(strict_types=1);
 
+use Drupal\helfi_ai\District\DistrictGuessRepository;
 use Drupal\helfi_ai\Hook\ModuleHooks;
 use Drupal\user\Entity\Role;
+
+/**
+ * Implements hook_schema().
+ *
+ * @phpstan-return array<string, array<string, mixed>>
+ */
+function helfi_ai_schema(): array {
+  return [
+    DistrictGuessRepository::TABLE => DistrictGuessRepository::schema(),
+  ];
+}
 
 /**
  * Implements hook_install().
@@ -130,4 +142,15 @@ function helfi_ai_update_11007(): void {
   \Drupal::configFactory()->getEditable('helfi_ai.settings')
     ->clear('enable_seo_title')
     ->save();
+}
+
+/**
+ * Create the table for district guesses.
+ */
+function helfi_ai_update_11008(): void {
+  $schema = \Drupal::database()->schema();
+
+  if (!$schema->tableExists(DistrictGuessRepository::TABLE)) {
+    $schema->createTable(DistrictGuessRepository::TABLE, DistrictGuessRepository::schema());
+  }
 }
