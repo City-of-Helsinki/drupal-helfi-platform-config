@@ -26,7 +26,7 @@ index 3af3715d..be09998d 100644
 +      type: integer
 +      label: 'Claim timeout'
 diff --git a/modules/search_api_db/tests/fixtures/update/search-api-db-base.php b/modules/search_api_db/tests/fixtures/update/search-api-db-base.php
-index fd5cbd4e..8e03d2d2 100644
+index ab641db0..8365f52f 100644
 --- a/modules/search_api_db/tests/fixtures/update/search-api-db-base.php
 +++ b/modules/search_api_db/tests/fixtures/update/search-api-db-base.php
 @@ -14,7 +14,7 @@ $connection = Database::getConnection();
@@ -137,7 +137,7 @@ index ae3737c3..4577b9bd 100644
 +  return t('Added parallel indexing support columns to search_api_item table.');
 +}
 diff --git a/src/Entity/Index.php b/src/Entity/Index.php
-index baf42e23..376f29ee 100644
+index f8bc6927..06348f62 100644
 --- a/src/Entity/Index.php
 +++ b/src/Entity/Index.php
 @@ -1116,11 +1116,11 @@ class Index extends ConfigEntityBase implements IndexInterface {
@@ -991,19 +991,21 @@ index 5eac0ec7..7b5e173a 100644
    }
  
 diff --git a/tests/src/Kernel/BasicTrackerTest.php b/tests/src/Kernel/BasicTrackerTest.php
-index 1e4d6f9d..c99d49a5 100644
+index 655ddf7a..382a1613 100644
 --- a/tests/src/Kernel/BasicTrackerTest.php
 +++ b/tests/src/Kernel/BasicTrackerTest.php
-@@ -7,6 +7,8 @@ use Drupal\Core\Database\Transaction;
+@@ -7,8 +7,10 @@ use Drupal\Core\Database\Transaction;
  use Drupal\Core\Database\Transaction\TransactionManagerBase;
  use Drupal\KernelTests\KernelTestBase;
  use Drupal\search_api\Entity\Index;
 +use Drupal\search_api\Entity\Server;
+ use Drupal\search_api\IndexInterface;
+ use Drupal\search_api\Plugin\search_api\tracker\Basic;
 +use Drupal\search_api\Tracker\TrackerPluginBase;
  use Drupal\search_api\Utility\Utility;
- use Psr\Log\LoggerInterface;
- use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
-@@ -358,6 +360,133 @@ class BasicTrackerTest extends KernelTestBase {
+ use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
+ use PHPUnit\Framework\Attributes\CoversClass;
+@@ -359,6 +361,133 @@ class BasicTrackerTest extends KernelTestBase {
      ];
    }
  
@@ -1138,10 +1140,10 @@ index 1e4d6f9d..c99d49a5 100644
     * Asserts that the current tracking status is as expected.
     *
 diff --git a/tests/src/Kernel/ConfigEntity/DependencyRemovalTest.php b/tests/src/Kernel/ConfigEntity/DependencyRemovalTest.php
-index df256d77..9af9f099 100644
+index e3403861..63f3cbc4 100644
 --- a/tests/src/Kernel/ConfigEntity/DependencyRemovalTest.php
 +++ b/tests/src/Kernel/ConfigEntity/DependencyRemovalTest.php
-@@ -438,7 +438,7 @@ class DependencyRemovalTest extends KernelTestBase {
+@@ -445,7 +445,7 @@ class DependencyRemovalTest extends KernelTestBase {
        $this->assertEmpty($tracker_config['dependencies'], 'Tracker settings adapted');
      }
      else {
@@ -1150,7 +1152,7 @@ index df256d77..9af9f099 100644
        $this->assertEquals($tracker_instance->defaultConfiguration(), $tracker_config, 'Tracker settings were cleared');
      }
    }
-@@ -521,7 +521,7 @@ class DependencyRemovalTest extends KernelTestBase {
+@@ -528,7 +528,7 @@ class DependencyRemovalTest extends KernelTestBase {
      // Make sure all the plugins have been removed.
      $this->assertNotContains('search_api_test', $this->index->getDatasources(), 'Datasource was removed');
      $this->assertArrayNotHasKey('search_api_test', $this->index->getProcessors(), 'Processor was removed');

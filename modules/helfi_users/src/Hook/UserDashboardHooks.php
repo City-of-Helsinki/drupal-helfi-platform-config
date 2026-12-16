@@ -14,6 +14,7 @@ use Drupal\Core\Session\AccountProxyInterface;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
 use Drupal\Core\Url;
 use Drupal\user\UserInterface;
+use Drupal\views\ViewExecutable;
 use Drupal\views\Views;
 
 /**
@@ -22,6 +23,11 @@ use Drupal\views\Views;
 class UserDashboardHooks {
 
   use StringTranslationTrait;
+
+  /**
+   * The views AJAX destination with the site prefix.
+   */
+  private ?string $ajaxDestination = NULL;
 
   public function __construct(
     private readonly AccountProxyInterface $currentUser,
@@ -211,7 +217,41 @@ class UserDashboardHooks {
     }
 
     // Submit the AJAX refreshed bulk form to the page, so the action runs.
-    $form['#action'] = Url::fromUserInput($this->redirectDestination->get())->toString();
+    $destination = $this->redirectDestination->get();
+    $form['#action'] = $destination === $this->ajaxDestination
+      ? $destination
+      : Url::fromUserInput($destination)->toString();
+  }
+
+  /**
+   * Implements hook_views_pre_view().
+   *
+   * Adds the language and site prefix to the dashboard views AJAX destination.
+   *
+   * @param \Drupal\views\ViewExecutable $view
+   *   The view executable.
+   */
+  #[Hook('views_pre_view')]
+  public function viewsAjaxDestination(ViewExecutable $view): void {
+    if ($this->routeMatch->getRouteName() !== 'views.ajax') {
+      return;
+    }
+    $view_names = [];
+    foreach ($this->userContentExtraFields() as $field) {
+      $view_names[] = $field['view']['name'];
+    }
+
+    if (!in_array($view->id(), $view_names, TRUE)) {
+      return;
+    }
+    $destination = $this->redirectDestination->get();
+
+    // Skip the destination of an already processed view.
+    if ($destination === $this->ajaxDestination) {
+      return;
+    }
+    $this->ajaxDestination = Url::fromUserInput($destination)->toString();
+    $this->redirectDestination->set($this->ajaxDestination);
   }
 
 }

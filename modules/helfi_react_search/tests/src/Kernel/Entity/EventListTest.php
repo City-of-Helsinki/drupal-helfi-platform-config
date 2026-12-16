@@ -37,6 +37,7 @@ class EventListTest extends KernelTestBase {
     'hdbt_admin_tools',
     'readonly_field_widget',
     'text',
+    'filter',
     'select2',
   ];
 

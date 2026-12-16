@@ -10,6 +10,7 @@ use Drupal\helfi_platform_config\ConfigUpdate\ConfigUpdaterInterface;
 use Drupal\helfi_platform_config\ConfigUpdate\ParagraphTypeUpdater;
 use Drupal\helfi_platform_config\Hook\PlatformConfigHooks;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\locale\LocaleConfigManager;
 
 /**
  * Tests hook implementations.
@@ -43,6 +44,9 @@ final class PlatformConfigHooksTest extends KernelTestBase {
     $configUpdater = $this->createMock(ConfigUpdaterInterface::class);
     $paragraphTypeUpdater = $this->createMock(ParagraphTypeUpdater::class);
     $clearSiteData = $this->createMock(ClearSiteData::class);
+    $localeConfigManager = $this->createMock(LocaleConfigManager::class);
+    $localeConfigManager->expects($this->once())
+      ->method('updateDefaultConfigLangcodes');
 
     $modules = ['module_a', 'module_b'];
     $expectedPermissions = [['access content', 'administer nodes'], []];
@@ -77,6 +81,7 @@ final class PlatformConfigHooksTest extends KernelTestBase {
       $configUpdater,
       $paragraphTypeUpdater,
       $clearSiteData,
+      $localeConfigManager,
     );
     $sut->modulesInstalled($modules, FALSE);
 
