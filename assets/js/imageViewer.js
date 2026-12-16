@@ -209,7 +209,7 @@ import Panzoom from '@panzoom/panzoom';
    */
   const zoomToLevel = (zoomLevel) => {
     const target = Math.min(Math.max(zoomLevel, MIN_SCALE), MAX_SCALE);
-    announcer.textContent = Drupal.t('Zoom level @level', { '@level': `${target}×` }, { context: 'Image viewer' });
+    announcer.textContent = Drupal.t('Zoom level @level', { '@level': target }, { context: 'Image viewer' });
 
     if (target === MIN_SCALE) {
       panzoom.reset({ animate: !reducedMotion.matches });
