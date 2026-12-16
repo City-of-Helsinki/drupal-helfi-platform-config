@@ -178,7 +178,17 @@ final class LinkedEventsSelect2Widget extends Select2Widget {
    *   The selected items.
    */
   protected function getSelectedOptions(FieldItemListInterface $items): array {
-    return !empty($this->options) ? array_keys($this->options) : [];
+    // Only the stored values are selected. With a keyword set,
+    // $this->options contains every keyword of the set, not just the
+    // selected ones.
+    $selected = [];
+    foreach ($items as $item) {
+      $value = $item->{$this->column};
+      if (is_string($value) && ($yso_code = self::cacheKeywordJson($value)) !== NULL) {
+        $selected[] = $yso_code;
+      }
+    }
+    return $selected;
   }
 
   /**
