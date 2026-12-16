@@ -1,0 +1,19 @@
+uuid: cee22a00-3951-47b7-91de-c5c954f1f500
+langcode: en
+status: true
+dependencies:
+  config:
+    - field.storage.paragraph.field_near_you_title
+    - paragraphs.paragraphs_type.helsinki_near_you
+id: paragraph.helsinki_near_you.field_near_you_title
+field_name: field_near_you_title
+entity_type: paragraph
+bundle: helsinki_near_you
+label: Title
+description: 'Leave empty to use the default title "Helsinki near you".'
+required: false
+translatable: false
+default_value: {  }
+default_value_callback: ''
+settings: {  }
+field_type: string

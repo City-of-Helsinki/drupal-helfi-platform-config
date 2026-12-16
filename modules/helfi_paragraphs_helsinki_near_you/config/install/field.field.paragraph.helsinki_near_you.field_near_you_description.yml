@@ -1,0 +1,19 @@
+uuid: e2e8f33d-ab66-4027-b73f-ec52d94a7edb
+langcode: en
+status: true
+dependencies:
+  config:
+    - field.storage.paragraph.field_near_you_description
+    - paragraphs.paragraphs_type.helsinki_near_you
+id: paragraph.helsinki_near_you.field_near_you_description
+field_name: field_near_you_description
+entity_type: paragraph
+bundle: helsinki_near_you
+label: Description
+description: 'Leave empty to use the default description "Type in your address to see services, events and news near you."'
+required: false
+translatable: false
+default_value: {  }
+default_value_callback: ''
+settings: {  }
+field_type: string_long

@@ -1,0 +1,23 @@
+<?php
+
+/**
+ * @file
+ * Contains hooks for 'helfi_paragraphs_helsinki_near_you' module.
+ */
+
+declare(strict_types=1);
+
+use Drupal\helfi_platform_config\DTO\ParagraphTypeCollection;
+
+/**
+ * Implements hook_helfi_paragraph_types().
+ *
+ * @phpstan-return \Drupal\helfi_platform_config\DTO\ParagraphTypeCollection[]
+ */
+function helfi_paragraphs_helsinki_near_you_helfi_paragraph_types() : array {
+  return [
+    new ParagraphTypeCollection('node', 'page', 'field_content', 'helsinki_near_you', 18),
+    new ParagraphTypeCollection('node', 'page', 'field_lower_content', 'helsinki_near_you', 18),
+    new ParagraphTypeCollection('node', 'landing_page', 'field_content', 'helsinki_near_you', 18),
+  ];
+}
