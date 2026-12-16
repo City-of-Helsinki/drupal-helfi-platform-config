@@ -1,0 +1,14 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {"type": "Feature", "properties": {"nimi_suomi": "Mannerheimintie", "nimi_ruotsi": "Mannerheimvägen", "laji_selite": "Katu", "nimikategoria": "2 KLUUVI, 4 KAMPPI, 13 ETU-TÖÖLÖ, 14 TAKA-TÖÖLÖ, 15 MEILAHTI, 29 HAAGA"}},
+    {"type": "Feature", "properties": {"nimi_suomi": "Karhupuisto", "nimi_ruotsi": "Björnparken", "laji_selite": "Puisto", "nimikategoria": "11 KALLIO"}},
+    {"type": "Feature", "properties": {"nimi_suomi": "Rantatie", "nimi_ruotsi": "Strandvägen", "laji_selite": "Katu", "nimikategoria": "54 VUOSAARI"}},
+    {"type": "Feature", "properties": {"nimi_suomi": "Rantatie", "nimi_ruotsi": null, "laji_selite": "Katu", "nimikategoria": "49 LAAJASALO"}},
+    {"type": "Feature", "properties": {"nimi_suomi": "Ultunantie", "nimi_ruotsi": "Ultunavägen", "laji_selite": "Katu", "nimikategoria": "59  ULTUNA"}},
+    {"type": "Feature", "properties": {"nimi_suomi": "Kontula", "nimi_ruotsi": "Gårdsbacka", "laji_selite": "Kaupunginosan osa-alue", "nimikategoria": "47 MELLUNKYLÄ"}},
+    {"type": "Feature", "properties": {"nimi_suomi": "Mäkelänkatu", "nimi_ruotsi": "Backasgatan", "laji_selite": "Katu", "nimikategoria": "11 KALLIO, 12 ALPPIHARJU, 22 VALLILA, Hämeen paikannimet"}},
+    {"type": "Feature", "properties": {"nimi_suomi": "Itäinen Saaristo", "nimi_ruotsi": "Östra skärgården", "laji_selite": "Saari", "nimikategoria": "Merialueet"}},
+    {"type": "Feature", "properties": {"nimi_suomi": "  ", "nimi_ruotsi": "Ensam", "laji_selite": "Paikka", "nimikategoria": "52 SUOMENLINNA"}}
+  ]
+}
