@@ -12,12 +12,14 @@ use Drupal\helfi_platform_config\TextConverter\TextConverterInterface;
 use Drupal\KernelTests\Core\Entity\EntityKernelTestBase;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests reference updater.
- *
- * @group helfi_recommendations
  */
+#[Group('helfi_platform_config')]
+#[RunTestsInSeparateProcesses]
 class RenderTextConverterTest extends EntityKernelTestBase {
 
   /**

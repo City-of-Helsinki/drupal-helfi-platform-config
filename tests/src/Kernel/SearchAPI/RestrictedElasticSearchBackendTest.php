@@ -94,7 +94,7 @@ final class RestrictedElasticSearchBackendTest extends KernelTestBase {
     ]);
     $this->server->save();
 
-    foreach (['embeddings', 'suggestions', 'news'] as $id) {
+    foreach (['embeddings', 'hyte', 'news'] as $id) {
       Index::create([
         'id' => $id,
         'name' => $id,
@@ -205,18 +205,18 @@ final class RestrictedElasticSearchBackendTest extends KernelTestBase {
    * The main instance clears only its own documents, too.
    */
   public function testClearOnMainInstanceDeletesOnlyOwnDocuments(): void {
-    $this->setActiveProject(Project::ETUSIVU, EnvironmentEnum::Local);
+    $this->setActiveProject(Project::ASUMINEN, EnvironmentEnum::Local);
     $logger = $this->addTestLogger();
 
-    $this->backend()->deleteAllIndexItems($this->index('suggestions'), 'entity:suggested_topics');
+    $this->backend()->deleteAllIndexItems($this->index('hyte'), 'entity:tpr_service');
 
     $this->assertSame([
-      'HEAD /suggestions',
-      'POST /suggestions/_delete_by_query',
+      'HEAD /hyte',
+      'POST /hyte/_delete_by_query',
     ], $this->requests());
     $this->assertSame([
-      ['term' => ['parent_instance' => Project::ETUSIVU]],
-      ['term' => ['search_api_datasource' => 'entity:suggested_topics']],
+      ['term' => ['instance' => Project::ASUMINEN]],
+      ['term' => ['search_api_datasource' => 'entity:tpr_service']],
     ], $this->body(1)['query']['bool']['filter']);
     // Other instances keep their documents.
     $this->assertSame([], $this->sentFrames);
@@ -315,18 +315,18 @@ final class RestrictedElasticSearchBackendTest extends KernelTestBase {
    */
   #[DataProvider('creatingOperations')]
   public function testCreatingMissingIndexOnMainInstanceAnnouncesIt(string $method): void {
-    $this->setActiveProject(Project::ETUSIVU, EnvironmentEnum::Local);
+    $this->setActiveProject(Project::ASUMINEN, EnvironmentEnum::Local);
     $this->mockElasticsearchWithoutIndexes();
-    $index = $this->index('suggestions');
+    $index = $this->index('hyte');
     $index->setStatus(TRUE);
-    $this->container->get('state')->set('search_api.index.suggestions.has_reindexed', FALSE);
+    $this->container->get('state')->set('search_api.index.hyte.has_reindexed', FALSE);
 
     $this->call($method, $index);
 
-    $this->assertContains('PUT /suggestions', $this->requests());
+    $this->assertContains('PUT /hyte', $this->requests());
     $this->assertTrue($index->isReindexing());
     $this->assertSame([
-      SearchApiReindexSubscriber::message('suggestions', Project::ETUSIVU),
+      SearchApiReindexSubscriber::message('hyte', Project::ASUMINEN),
     ], $this->sentMessages());
   }
 
@@ -334,9 +334,9 @@ final class RestrictedElasticSearchBackendTest extends KernelTestBase {
    * Nothing is announced when the index already exists.
    */
   public function testAddingExistingIndexOnMainInstanceSendsNothing(): void {
-    $this->setActiveProject(Project::ETUSIVU, EnvironmentEnum::Local);
+    $this->setActiveProject(Project::ASUMINEN, EnvironmentEnum::Local);
 
-    $this->backend()->addIndex($this->index('suggestions'));
+    $this->backend()->addIndex($this->index('hyte'));
 
     $this->assertSame([], $this->sentFrames);
   }
@@ -358,7 +358,7 @@ final class RestrictedElasticSearchBackendTest extends KernelTestBase {
    * A failed announcement is logged and the index is still created.
    */
   public function testUnconfiguredPubSubIsLogged(): void {
-    $this->setActiveProject(Project::ETUSIVU, EnvironmentEnum::Local);
+    $this->setActiveProject(Project::ASUMINEN, EnvironmentEnum::Local);
     $this->mockElasticsearchWithoutIndexes();
     $logger = $this->addTestLogger();
     $this->container->set(PubSubManagerInterface::class, $this->pubSubManager(settings: new Settings('', '', '', [])));
@@ -368,12 +368,12 @@ final class RestrictedElasticSearchBackendTest extends KernelTestBase {
     $this->assertInstanceOf(ServerInterface::class, $server);
     $this->server = $server;
 
-    $this->backend()->addIndex($this->index('suggestions'));
+    $this->backend()->addIndex($this->index('hyte'));
 
-    $this->assertContains('PUT /suggestions', $this->requests());
+    $this->assertContains('PUT /hyte', $this->requests());
     $this->assertSame([], $this->sentFrames);
     $this->assertTrue($logger->hasRecordThatPasses(
-      static fn (array $record): bool => $record['context']['@index'] === 'suggestions'
+      static fn (array $record): bool => $record['context']['@index'] === 'hyte'
         && $record['context']['@message'] === 'PubSub access key is undefined.',
       RfcLogLevel::WARNING,
     ));
@@ -384,9 +384,9 @@ final class RestrictedElasticSearchBackendTest extends KernelTestBase {
    */
   #[DataProvider('schemaOperations')]
   public function testRunsSharedIndexOnMainInstance(string $method): void {
-    $this->setActiveProject(Project::ETUSIVU, EnvironmentEnum::Local);
+    $this->setActiveProject(Project::ASUMINEN, EnvironmentEnum::Local);
 
-    $this->call($method, $this->index('suggestions'));
+    $this->call($method, $this->index('hyte'));
 
     $this->assertNotEmpty($this->history);
   }

@@ -6,13 +6,11 @@ namespace Drupal\helfi_search\Hook;
 
 use Drupal\Core\Entity\EntityDefinitionUpdateManagerInterface;
 use Drupal\Core\Entity\EntityTypeInterface;
-use Drupal\Core\Field\BaseFieldDefinition;
 use Drupal\Core\Hook\Attribute\Hook;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\entity\BundleFieldDefinition;
 use Drupal\helfi_api_base\Environment\Project;
 use Drupal\helfi_search\Recommendations\DTO\RecommendationSettingsBundle;
-use Drupal\helfi_search\Recommendations\LegacySettingsMigrator;
 use Drupal\helfi_search\Recommendations\RecommendationSettings;
 
 /**
@@ -114,29 +112,6 @@ final readonly class RecommendationSettingsHooks {
     }
 
     return [RecommendationSettings::FIELD_NAME => self::fieldDefinition($entityType->id(), $bundle)];
-  }
-
-  /**
-   * Implements hook_entity_bundle_field_info_alter().
-   *
-   * @param array<string, \Drupal\Core\Field\FieldDefinitionInterface> $fields
-   *   The field definitions.
-   * @param \Drupal\Core\Entity\EntityTypeInterface $entityType
-   *   The entity type.
-   * @param string $bundle
-   *   The bundle.
-   *
-   * @todo Remove together with the helfi_recommendations module.
-   */
-  #[Hook('entity_bundle_field_info_alter')]
-  public function hideLegacySettingsField(array &$fields, EntityTypeInterface $entityType, string $bundle): void {
-    $legacy = $fields[LegacySettingsMigrator::LEGACY_FIELD_NAME] ?? NULL;
-
-    if (!$legacy instanceof BaseFieldDefinition || !isset($fields[RecommendationSettings::FIELD_NAME])) {
-      return;
-    }
-
-    $legacy->setDisplayOptions('form', ['region' => 'hidden']);
   }
 
   /**

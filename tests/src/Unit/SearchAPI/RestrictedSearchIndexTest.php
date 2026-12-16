@@ -27,7 +27,6 @@ final class RestrictedSearchIndexTest extends UnitTestCase {
     $sut = new RestrictedSearchIndex($this->resolver(Project::LIIKENNE));
 
     $this->assertSame(Project::ETUSIVU, $sut->mainInstance('embeddings'));
-    $this->assertSame(Project::ETUSIVU, $sut->mainInstance('suggestions'));
     $this->assertSame(Project::ASUMINEN, $sut->mainInstance('hyte'));
     $this->assertNull($sut->mainInstance('news'));
   }
@@ -39,7 +38,6 @@ final class RestrictedSearchIndexTest extends UnitTestCase {
     $sut = new RestrictedSearchIndex($this->resolver(Project::LIIKENNE));
 
     $this->assertSame('instance', $sut->siteField('embeddings'));
-    $this->assertSame('parent_instance', $sut->siteField('suggestions'));
     $this->assertSame('instance', $sut->siteField('hyte'));
     $this->assertNull($sut->siteField('news'));
     $this->assertTrue($sut->isShared('hyte'));

@@ -55,7 +55,6 @@ final class SearchApiReindexSubscriberTest extends KernelTestBase {
 
     $this->createIndex('embeddings');
     $this->createIndex('news');
-    $this->createIndex('suggestions', FALSE);
     $this->createIndexedItems(2);
 
     $this->logger = new TestLogger();
@@ -115,7 +114,6 @@ final class SearchApiReindexSubscriberTest extends KernelTestBase {
       'missing instance' => ['search_api_reindex' => ['index' => 'embeddings']],
       'empty index' => ['search_api_reindex' => ['index' => '', 'instance' => Project::ETUSIVU]],
       'index is not shared' => $this->payload('news', Project::ETUSIVU),
-      'shared index is disabled here' => $this->payload('suggestions', Project::ETUSIVU),
       'shared index does not exist here' => $this->payload('hyte', Project::ASUMINEN),
     ];
 
@@ -125,6 +123,12 @@ final class SearchApiReindexSubscriberTest extends KernelTestBase {
       $this->assertSame(0, $this->remainingItems('embeddings'), $case);
       $this->assertSame(0, $this->remainingItems('news'), $case);
     }
+
+    // The shared index exists here, but it is disabled.
+    $this->createIndex('hyte', FALSE);
+    $this->dispatch($this->payload('hyte', Project::ASUMINEN));
+    $this->assertSame(0, $this->remainingItems('embeddings'));
+    $this->assertSame(0, $this->remainingItems('news'));
     $this->assertSame([], $this->logger->records);
   }
 

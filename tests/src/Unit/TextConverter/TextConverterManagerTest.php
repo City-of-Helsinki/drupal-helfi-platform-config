@@ -8,14 +8,14 @@ use Drupal\Core\Entity\EntityInterface;
 use Drupal\helfi_platform_config\TextConverter\TextConverterInterface;
 use Drupal\helfi_platform_config\TextConverter\TextConverterManager;
 use Drupal\Tests\UnitTestCase;
+use PHPUnit\Framework\Attributes\Group;
 use Prophecy\Argument;
 use Prophecy\PhpUnit\ProphecyTrait;
 
 /**
  * Tests text converter.
- *
- * @group helfi_recommendations
  */
+#[Group('helfi_platform_config')]
 class TextConverterManagerTest extends UnitTestCase {
 
   use ProphecyTrait;

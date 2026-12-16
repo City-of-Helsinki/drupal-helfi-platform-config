@@ -107,8 +107,6 @@ processor_settings:
   project_execution_schedule: {  }
   project_plan_schedule: {  }
   rendered_item: {  }
-  scored_reference: {  }
-  scored_reference_parent: {  }
   units_for_service: {  }
 tracker_settings:
   parallel:

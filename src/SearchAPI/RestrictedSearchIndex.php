@@ -22,7 +22,6 @@ final class RestrictedSearchIndex {
    */
   private const array SHARED = [
     'embeddings' => ['main' => Project::ETUSIVU, 'site_field' => 'instance'],
-    'suggestions' => ['main' => Project::ETUSIVU, 'site_field' => 'parent_instance'],
     'hyte' => ['main' => Project::ASUMINEN, 'site_field' => 'instance'],
   ];
 

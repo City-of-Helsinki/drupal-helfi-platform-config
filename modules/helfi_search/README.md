@@ -48,3 +48,46 @@ $settings['helfi_search_additional_ignored_classes'] = [
   'policymaker-members',
 ];
 ```
+
+## Recommended content
+
+The "Recommended content" block shows content related to the current page. Recommendations come from the `embeddings` index, which is hosted by the etusivu instance.
+
+### Bundles
+
+Bundles opt in to recommendations with `hook_helfi_recommendation_settings_bundles()`. The opted-in bundles get the `recommendation_settings` field and can be recommended on other pages.
+
+```php
+#[Hook('helfi_recommendation_settings_bundles')]
+public static function recommendationSettingsBundles(): array {
+  return [
+    new RecommendationSettingsBundle('node', 'page'),
+    new RecommendationSettingsBundle(
+      'node',
+      'news_item',
+      // Editors cannot change these.
+      instances: [Project::ETUSIVU],
+      contentTypes: ['node' => ['news_article', 'news_item']],
+      // Only recent news are recommended.
+      recommendedForDays: 365,
+      showPublishDate: TRUE,
+    ),
+  ];
+}
+```
+
+### Editor settings
+
+Editors control the recommendations per entity with the "Automatically recommended content" field:
+
+* Whether the page is recommended on other pages. This is indexed as the `recommendable` field.
+* Whether the block is shown on the page.
+* The instances and the content types that the recommendations come from, unless the bundle fixes them.
+
+### Block visibility
+
+The block is shown by default. The default for entities without a saved value can be changed per instance with a State API variable:
+
+```shell
+drush sset helfi_search.recommendations_default_show_block 0
+```
