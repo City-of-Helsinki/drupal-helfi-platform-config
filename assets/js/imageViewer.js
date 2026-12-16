@@ -41,6 +41,8 @@ import Panzoom from '@panzoom/panzoom';
   let level;
   let zoomInButton;
   let zoomOutButton;
+  let hideControlsButton;
+  let showControlsButton;
   let panzoom;
   let opener;
   let status;
@@ -252,6 +254,14 @@ import Panzoom from '@panzoom/panzoom';
   };
 
   /**
+   * Hide or show the bars and move focus to the button that reverts it.
+   */
+  const setControlsHidden = (hidden) => {
+    dialog.classList.toggle('image-viewer__dialog--controls-hidden', hidden);
+    (hidden ? showControlsButton : hideControlsButton).focus();
+  };
+
+  /**
    * Clean up the image viewer and return focus.
    */
   const onClose = () => {
@@ -275,6 +285,9 @@ import Panzoom from '@panzoom/panzoom';
     dialog.setAttribute('aria-label', Drupal.t('Enlarged image', {}, { context: 'Image viewer' }));
     dialog.innerHTML = `
       <div class="image-viewer__bar image-viewer__bar--top">
+        <button type="button" class="image-viewer__button image-viewer__button--hide-controls">
+          <span class="image-viewer__button-label">${Drupal.t('Hide controls', {}, { context: 'Image viewer' })}</span>
+        </button>
         <button type="button" class="image-viewer__button image-viewer__button--zoom-out">
           <span class="visually-hidden">${Drupal.t('Zoom out', {}, { context: 'Image viewer' })}</span>
         </button>
@@ -286,6 +299,9 @@ import Panzoom from '@panzoom/panzoom';
           <span class="image-viewer__button-label">${Drupal.t('Close', {}, { context: 'Image viewer' })}</span>
         </button>
       </div>
+      <button type="button" class="image-viewer__button image-viewer__button--show-controls">
+        <span class="image-viewer__button-label">${Drupal.t('Show controls', {}, { context: 'Image viewer' })}</span>
+      </button>
       <div class="image-viewer__stage">
         <img class="image-viewer__image" alt="">
         <div class="image-viewer__status" role="status"></div>
@@ -312,6 +328,8 @@ import Panzoom from '@panzoom/panzoom';
     level = dialog.querySelector('.image-viewer__level');
     zoomInButton = dialog.querySelector('.image-viewer__button--zoom-in');
     zoomOutButton = dialog.querySelector('.image-viewer__button--zoom-out');
+    hideControlsButton = dialog.querySelector('.image-viewer__button--hide-controls');
+    showControlsButton = dialog.querySelector('.image-viewer__button--show-controls');
 
     zoomInButton.addEventListener('click', () => {
       if (isDisabled(zoomInButton)) return;
@@ -329,6 +347,8 @@ import Panzoom from '@panzoom/panzoom';
       info.hidden = !expanded;
     });
 
+    hideControlsButton.addEventListener('click', () => setControlsHidden(true));
+    showControlsButton.addEventListener('click', () => setControlsHidden(false));
     dialog.querySelector('.image-viewer__button--close').addEventListener('click', () => dialog.close());
     stage.addEventListener('wheel', onWheel, { passive: false });
     stage.addEventListener('pointerdown', (event) => {
@@ -379,6 +399,7 @@ import Panzoom from '@panzoom/panzoom';
     info.hidden = true;
     infoButton.setAttribute('aria-expanded', 'false');
     announcer.textContent = '';
+    dialog.classList.remove('image-viewer__dialog--controls-hidden');
 
     document.documentElement.style.overflow = 'hidden';
     dialog.showModal();
