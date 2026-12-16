@@ -18,4 +18,23 @@ enum Service: string {
   // Suggests SEO-friendly page titles.
   case SeoTitles = 'v1/seo-title-suggestions';
 
+  // Gives the probability that content concerns a specific place (Decision).
+  case PlaceRelevance = 'dev/place-relevance';
+
+  // Extracts the place mentions of content as structured data.
+  case PlaceMentions = 'dev/place-mentions';
+
+  /**
+   * Checks whether the service is a Decision service.
+   *
+   * Decision services answer questions set in the service configuration and
+   * accept only the text: content_language is rejected with HTTP 400.
+   *
+   * @return bool
+   *   TRUE for a Decision service.
+   */
+  public function isDecision(): bool {
+    return $this === self::PlaceRelevance;
+  }
+
 }
