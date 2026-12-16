@@ -1,0 +1,8 @@
+name: 'Helfi AI district guess test'
+type: module
+description: 'Subscribes to the district guess input event for tests.'
+package: Testing
+hidden: true
+dependencies:
+  - helfi_platform_config:helfi_ai
+  - drupal:node

@@ -22,6 +22,7 @@ services:
   Drupal\helfi_ai\District\DistrictResolver: ~
   Drupal\helfi_ai\District\DistrictGuesser: ~
   Drupal\helfi_ai\District\DistrictGuessRepository: ~
+  Drupal\helfi_ai\District\DistrictGuessScheduler: ~
     arguments:
 
   Drupal\helfi_ai\ToneCheck\ToneCheckPrecheck: ~
