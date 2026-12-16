@@ -10,6 +10,7 @@ use Drupal\Core\Entity\Display\EntityViewDisplayInterface;
 use Drupal\Core\Entity\EntityTypeInterface;
 use Drupal\Core\Hook\Attribute\Hook;
 use Drupal\helfi_ai\Field\AiSummaryFieldDefinition;
+use Drupal\helfi_ai\Field\DistrictFieldDefinition;
 
 /**
  * Hook implementations for Helfi AI module related entities.
@@ -23,10 +24,11 @@ class EntityHooks {
    */
   #[Hook('entity_base_field_info')]
   public function entityBaseFieldInfo(EntityTypeInterface $entity_type): array {
-    if (!in_array($entity_type->id(), ['node', 'tpr_service'], TRUE)) {
-      return [];
-    }
-    return AiSummaryFieldDefinition::create();
+    return match ($entity_type->id()) {
+      'node' => AiSummaryFieldDefinition::create() + DistrictFieldDefinition::create(),
+      'tpr_service' => AiSummaryFieldDefinition::create(),
+      default => [],
+    };
   }
 
   /**
