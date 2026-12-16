@@ -11,6 +11,7 @@ use Drupal\helfi_search\Pipeline\HtmlCleaner;
 use Drupal\helfi_search\Pipeline\HtmlExtractor;
 use Drupal\helfi_search\Pipeline\ChunkAnnotator;
 use Drupal\helfi_search\Pipeline\PipelineException;
+use Drupal\helfi_search\Pipeline\RedirectException;
 use Drupal\helfi_search\Pipeline\TextPipeline;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\node\Entity\NodeType;
@@ -81,6 +82,25 @@ class TextPipelineTest extends KernelTestBase {
     $this->assertInstanceOf(Chunk::class, $document->chunks[0]);
     $this->assertStringContainsString('Helsinki', (string) $document->chunks[0]);
     $this->assertStringContainsString('Helsinki', $document->chunks[0]->snippet);
+  }
+
+  /**
+   * Tests that redirects are not followed.
+   */
+  public function testRedirectFailsPipeline(): void {
+    $pipeline = $this->getSut([
+      new Response(302, ['Location' => 'https://example.com/elsewhere']),
+      // Following the redirect would extract content from this response.
+      new Response(body: '<html><body><h1>Elsewhere</h1><p>Other page</p></body></html>'),
+    ]);
+
+    $node = $this->createNode([
+      'title' => 'Redirected',
+      'type' => 'page',
+    ]);
+
+    $this->expectException(RedirectException::class);
+    $pipeline->process($node);
   }
 
   /**

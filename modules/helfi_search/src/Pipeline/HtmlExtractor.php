@@ -37,6 +37,8 @@ class HtmlExtractor {
    * @return \DOMDocument
    *   Parsed HTML document.
    *
+   * @throws \Drupal\helfi_search\Pipeline\RedirectException
+   *   When the canonical URL redirects.
    * @throws \Drupal\helfi_search\Pipeline\PipelineException
    *   When the HTTP request fails.
    */
@@ -54,7 +56,18 @@ class HtmlExtractor {
           'User-Agent' => 'Helfi-Search/1.0',
         ],
         'verify' => $this->getVerify(),
+        'allow_redirects' => FALSE,
       ]);
+
+      $status = $response->getStatusCode();
+      if ($status >= 300 && $status < 400) {
+        throw new RedirectException(sprintf(
+          '`GET %s` %d to `%s`',
+          $url,
+          $status,
+          $response->getHeaderLine('Location'),
+        ));
+      }
 
       $html5 = new HTML5([
         'disable_html_ns' => TRUE,
@@ -64,7 +77,7 @@ class HtmlExtractor {
       return $html5->loadHTML((string) $response->getBody());
     }
     catch (GuzzleException $e) {
-      throw new PipelineException($e->getMessage(), previous: $e);
+      throw new PipelineException($e->getMessage(), $e->getCode(), previous: $e);
     }
   }
 

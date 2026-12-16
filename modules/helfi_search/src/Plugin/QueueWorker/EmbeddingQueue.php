@@ -11,10 +11,12 @@ use Drupal\Core\Queue\SuspendQueueException;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\Utility\Error;
 use Drupal\helfi_search\MissingConfigurationException;
+use Drupal\helfi_search\Pipeline\RedirectException;
 use Drupal\helfi_search\Queue\DTO\ClaimedDocument;
 use Drupal\helfi_search\Queue\QueueException;
 use Drupal\helfi_search\Queue\QueueManager;
 use Psr\Log\LoggerInterface;
+use Psr\Log\LogLevel;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
@@ -68,7 +70,8 @@ final class EmbeddingQueue extends QueueWorkerBase implements ContainerFactoryPl
       // built into cron hook. Queue manager counts failures in the
       // database, and too many consecutive failures mark the item as
       // failed so that it is not re-tried again.
-      Error::logException($this->logger, $e);
+      $level = $e->getPrevious() instanceof RedirectException ? LogLevel::INFO : LogLevel::ERROR;
+      Error::logException($this->logger, $e, level: $level);
     }
   }
 
