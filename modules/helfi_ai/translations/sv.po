@@ -156,3 +156,15 @@ msgstr[1] "Tonlägeskontrollen ändrade @count texter. Spara sidan för att beh�
 msgctxt "Helfi AI"
 msgid "The tone check made no changes to the content."
 msgstr "Tonlägeskontrollen gjorde inga ändringar i innehållet."
+
+msgctxt "Helfi AI"
+msgid "District"
+msgstr "Stadsdel"
+
+msgctxt "Helfi AI"
+msgid "The number of the Helsinki district (kaupunginosa) the content concerns, guessed in the background with AI and the city registers."
+msgstr "Numret på den stadsdel i Helsingfors som innehållet gäller. Gissas i bakgrunden med hjälp av AI och stadens register."
+
+msgctxt "Helfi AI"
+msgid "District guess queue"
+msgstr "Kö för identifiering av stadsdel"
