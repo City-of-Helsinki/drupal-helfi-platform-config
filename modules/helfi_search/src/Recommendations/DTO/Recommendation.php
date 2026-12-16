@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Drupal\helfi_search\Recommendations\DTO;
 
-use Drupal\Component\Utility\UrlHelper;
-use Drupal\helfi_api_base\Environment\Environment;
 use Drupal\helfi_search\Elasticsearch\Hit;
 
 /**
@@ -57,51 +55,6 @@ final readonly class Recommendation {
       publishedAt: $hit->timestamp('published_at'),
       imageUrl: $imageUrl !== '' ? $imageUrl : NULL,
     );
-  }
-
-  /**
-   * Whether the indexed URLs are relative to the instance.
-   */
-  public function hasRelativeUrls(): bool {
-    return !UrlHelper::isExternal($this->url)
-      || ($this->imageUrl && !UrlHelper::isExternal($this->imageUrl));
-  }
-
-  /**
-   * Returns a copy with the URLs made absolute.
-   *
-   * @param \Drupal\helfi_api_base\Environment\Environment $environment
-   *   The environment of the instance the recommendation comes from.
-   *
-   * @return self
-   *   The recommendation with absolute URLs.
-   */
-  public function withAbsoluteUrls(Environment $environment): self {
-    if (!$this->hasRelativeUrls()) {
-      return $this;
-    }
-
-    return new self(
-      id: $this->id,
-      title: $this->title,
-      url: self::absolute($environment->getBaseUrl(), $this->url),
-      instance: $this->instance,
-      entityType: $this->entityType,
-      bundle: $this->bundle,
-      score: $this->score,
-      publishedAt: $this->publishedAt,
-      // Used with imagecache external.
-      imageUrl: $this->imageUrl ? self::absolute($environment->getInternalBaseUrl(), $this->imageUrl) : NULL,
-    );
-  }
-
-  /**
-   * Prefixes a relative URL with the base URL.
-   */
-  private static function absolute(string $base, string $url): string {
-    return UrlHelper::isExternal($url)
-      ? $url
-      : rtrim($base, '/') . '/' . ltrim($url, '/');
   }
 
 }

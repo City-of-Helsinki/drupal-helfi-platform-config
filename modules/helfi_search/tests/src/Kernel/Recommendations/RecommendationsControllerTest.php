@@ -90,12 +90,12 @@ class RecommendationsControllerTest extends KernelTestBase {
               '_score' => 1.23456,
               '_source' => [
                 'label' => ['News result'],
-                'url' => ['/en/news/first'],
+                'url' => ['https://helfi-etusivu.docker.so/en/news/first'],
                 'instance' => ['etusivu'],
                 'entity_type' => ['node'],
                 'entity_bundle' => ['news_item'],
                 'published_at' => ['1700000000'],
-                'liftup_image_url' => ['/etusivu-assets/sites/default/files/image.jpg'],
+                'liftup_image_url' => ['https://helfi-etusivu.docker.so/etusivu-assets/sites/default/files/image.jpg'],
               ],
             ],
             [
@@ -103,7 +103,7 @@ class RecommendationsControllerTest extends KernelTestBase {
               '_score' => 1.0,
               '_source' => [
                 'label' => ['Page result'],
-                'url' => ['/en/housing/page'],
+                'url' => ['https://helfi-asuminen.docker.so/en/housing/page'],
                 'instance' => ['asuminen'],
                 'entity_type' => ['node'],
                 'entity_bundle' => ['page'],
@@ -122,7 +122,7 @@ class RecommendationsControllerTest extends KernelTestBase {
     $this->assertSame('News result', $news['title']);
     $this->assertSame('https://helfi-etusivu.docker.so/en/news/first', $news['url']);
     $this->assertSame(1700000000, $news['published_at']);
-    $this->assertSame('http://helfi-etusivu:8080/etusivu-assets/sites/default/files/image.jpg', $news['image']['#uri']);
+    $this->assertSame('https://helfi-etusivu.docker.so/etusivu-assets/sites/default/files/image.jpg', $news['image']['#uri']);
 
     // Only news shows the publish date.
     $this->assertSame('https://helfi-asuminen.docker.so/en/housing/page', $page['url']);

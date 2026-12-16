@@ -6,7 +6,6 @@ namespace Drupal\helfi_search\Recommendations;
 
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Utility\Error;
-use Drupal\helfi_api_base\Environment\EnvironmentResolverInterface;
 use Drupal\helfi_search\ChunkSimilaritySearch;
 use Drupal\helfi_search\Recommendations\DTO\Recommendation;
 use Psr\Log\LoggerInterface;
@@ -35,7 +34,6 @@ final readonly class RecommendationFinder {
   public function __construct(
     private ChunkSimilaritySearch $search,
     private RecommendationSettings $settings,
-    private EnvironmentResolverInterface $environmentResolver,
     #[Autowire(service: 'logger.channel.helfi_search')]
     private LoggerInterface $logger,
   ) {
@@ -72,16 +70,7 @@ final readonly class RecommendationFinder {
 
     foreach ($hits as $hit) {
       try {
-        $recommendation = Recommendation::fromHit($hit);
-
-        if ($recommendation->hasRelativeUrls()) {
-          $recommendation = $recommendation->withAbsoluteUrls($this->environmentResolver->getEnvironment(
-            $recommendation->instance,
-            $this->environmentResolver->getActiveEnvironmentName(),
-          ));
-        }
-
-        $recommendations[] = $recommendation;
+        $recommendations[] = Recommendation::fromHit($hit);
       }
       catch (\InvalidArgumentException $e) {
         Error::logException($this->logger, $e);

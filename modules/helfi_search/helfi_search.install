@@ -781,3 +781,19 @@ function helfi_search_update_11032(): void {
     $index->reindex();
   }
 }
+
+/**
+ * UHF-14057: Index absolute URLs to the embeddings index.
+ */
+function helfi_search_update_11033(): void {
+  $index = Index::load('embeddings');
+  $field = $index?->getField('url');
+
+  if (!$field || !empty($field->getConfiguration()['absolute'])) {
+    return;
+  }
+
+  $field->setConfiguration(['absolute' => TRUE] + $field->getConfiguration());
+  $index->save();
+  $index->reindex();
+}

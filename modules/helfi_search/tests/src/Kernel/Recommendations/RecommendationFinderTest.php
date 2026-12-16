@@ -70,12 +70,12 @@ class RecommendationFinderTest extends KernelTestBase {
               '_score' => 1.5,
               '_source' => [
                 'label' => ['First result'],
-                'url' => ['/en/news/first'],
+                'url' => ['https://helfi-etusivu.docker.so/en/news/first'],
                 'instance' => ['etusivu'],
                 'entity_type' => ['node'],
                 'entity_bundle' => ['news_item'],
                 'published_at' => ['1700000000'],
-                'liftup_image_url' => ['/etusivu-assets/sites/default/files/image.jpg'],
+                'liftup_image_url' => ['https://helfi-etusivu.docker.so/etusivu-assets/sites/default/files/image.jpg'],
               ],
             ],
             // Hits without a title are skipped.
@@ -84,18 +84,12 @@ class RecommendationFinderTest extends KernelTestBase {
               '_score' => 1.0,
               '_source' => ['url' => ['/en/second'], 'instance' => ['etusivu']],
             ],
-            // Hits from unknown instances are skipped.
-            [
-              '_id' => 'entity:node/3:en',
-              '_score' => 0.9,
-              '_source' => ['label' => ['Unknown'], 'url' => ['/en/unknown'], 'instance' => ['unknown']],
-            ],
             [
               '_id' => 'entity:node/4:en',
               '_score' => 0.8,
               '_source' => [
                 'label' => ['Fourth result'],
-                'url' => ['/en/housing/fourth'],
+                'url' => ['https://helfi-asuminen.docker.so/en/housing/fourth'],
                 'instance' => ['asuminen'],
                 'entity_type' => ['node'],
                 'entity_bundle' => ['page'],
@@ -126,7 +120,7 @@ class RecommendationFinderTest extends KernelTestBase {
         bundle: 'news_item',
         score: 1.5,
         publishedAt: 1700000000,
-        imageUrl: 'http://helfi-etusivu:8080/etusivu-assets/sites/default/files/image.jpg',
+        imageUrl: 'https://helfi-etusivu.docker.so/etusivu-assets/sites/default/files/image.jpg',
       ),
       new Recommendation(
         id: 'entity:node/4:en',
