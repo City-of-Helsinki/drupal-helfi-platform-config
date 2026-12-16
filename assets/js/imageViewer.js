@@ -1,0 +1,409 @@
+import Panzoom from '@panzoom/panzoom';
+
+((Drupal, once) => {
+  // Smallest zoom level as a multiplier of the image size.
+  const MIN_SCALE = 1;
+  // Largest zoom level as a multiplier of the size that fills the screen.
+  const MAX_SCALE = 4;
+  // Pixels the view moves per arrow key press.
+  const PAN_STEP = 50;
+  // Trackpad pinch zoom speed, higher values zoom faster.
+  const PINCH_SPEED = 0.014;
+  // Mouse wheel zoom speed, higher values zoom faster.
+  const WHEEL_STEP = 0.05;
+  // Pinch and wheel zoom can stop slightly off the 1×, 2×, 3× or 4× levels.
+  // Treat values within this distance of those levels as equal to them.
+  // For example, 0.01 means 3.0009× is treated as 3× when handling zoom buttons
+  // and panning. The actual zoom level stays unchanged.
+  const SCALE_TOLERANCE = 0.01;
+  // Drag resistance past the pan limit, lower values resist more.
+  const OVERSCROLL_RESISTANCE = 0.55;
+  // Pointer movement in pixels that still counts as a click.
+  const CLICK_TOLERANCE = 5;
+
+  // Skip zoom and pan animations for users who prefer reduced motion.
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  // Move the view in the arrow direction.
+  const PAN_KEYS = {
+    ArrowLeft: [1, 0],
+    ArrowRight: [-1, 0],
+    ArrowUp: [0, 1],
+    ArrowDown: [0, -1],
+  };
+
+  let dialog;
+  let image;
+  let caption;
+  let info;
+  let infoButton;
+  let bottomBar;
+  let level;
+  let zoomInButton;
+  let zoomOutButton;
+  let panzoom;
+  let opener;
+  let status;
+  let announcer;
+  let pointerStart;
+  let stage;
+  let dragging = false;
+  let maxScale = MAX_SCALE;
+
+  /**
+   * Show or hide the loading spinner.
+   */
+  const setLoading = (loading) => {
+    status.innerHTML = loading
+      ? `<div class="hds-loading-spinner"><div></div><div></div><div></div></div>
+        <span class="visually-hidden">${Drupal.t('Loading image', {}, { context: 'Image viewer' })}</span>`
+      : '';
+  };
+
+  /**
+   * Hide the spinner when the image is ready.
+   */
+  const onImageLoad = () => {
+    if (!dialog.open) return;
+    setLoading(false);
+    image.style.removeProperty('visibility');
+    updateMaxScale();
+  };
+
+  /**
+   * Show an error when the image fails to load.
+   */
+  const onImageError = () => {
+    if (!dialog.open) return;
+    status.textContent = Drupal.t('The image could not be loaded.', {}, { context: 'Image viewer' });
+  };
+
+  /**
+   * Check if a button is disabled.
+   */
+  const isDisabled = (button) => button.getAttribute('aria-disabled') === 'true';
+
+  /**
+   * Convert a zoom level to an image scale.
+   */
+  const toScale = (zoomLevel) =>
+    MIN_SCALE + ((zoomLevel - MIN_SCALE) * (maxScale - MIN_SCALE)) / (MAX_SCALE - MIN_SCALE);
+
+  /**
+   * Convert an image scale to a zoom level.
+   */
+  const toLevel = (scale) => MIN_SCALE + ((scale - MIN_SCALE) * (MAX_SCALE - MIN_SCALE)) / (maxScale - MIN_SCALE);
+
+  /**
+   * Update the zoom level and button states.
+   */
+  const updateControls = () => {
+    if (!panzoom) return;
+
+    const zoomLevel = toLevel(panzoom.getScale());
+    stage.classList.toggle('image-viewer__stage--zoomed', zoomLevel > MIN_SCALE + SCALE_TOLERANCE);
+    level.textContent = `${Math.round(zoomLevel * 10) / 10}×`;
+    zoomOutButton.setAttribute('aria-disabled', String(zoomLevel <= MIN_SCALE + SCALE_TOLERANCE));
+    zoomInButton.setAttribute('aria-disabled', String(zoomLevel >= MAX_SCALE - SCALE_TOLERANCE));
+  };
+
+  /**
+   * Set the largest zoom relative to the size that fills the screen.
+   */
+  const updateMaxScale = () => {
+    if (!panzoom || !image.complete || !image.offsetWidth) return;
+
+    const barHeight = dialog.querySelector('.image-viewer__bar--top').offsetHeight;
+    const fillScale = Math.max(
+      stage.clientWidth / image.offsetWidth,
+      (stage.clientHeight - 2 * barHeight) / image.offsetHeight,
+    );
+    maxScale = MAX_SCALE * Math.max(MIN_SCALE, fillScale);
+    panzoom.setOptions({ maxScale });
+    updateControls();
+  };
+
+  /**
+   * Center the image at 1× and limit the pan when zoomed.
+   */
+  const clampPan = (x, y, scale, elastic = false) => {
+    if (scale <= MIN_SCALE + SCALE_TOLERANCE) return { x: 0, y: 0 };
+
+    const limit = (value, max, size) => {
+      const overshoot = Math.abs(value) - max;
+      if (overshoot <= 0) return value;
+
+      // Let the drag go past the limit with resistance.
+      const stretch = elastic ? size * (1 - 1 / ((overshoot * OVERSCROLL_RESISTANCE) / size + 1)) : 0;
+      return Math.sign(value) * (max + stretch);
+    };
+
+    // Keep a smaller image inside the stage and a larger image covering it.
+    const maxX = Math.abs(image.offsetWidth * scale - stage.clientWidth) / (2 * scale);
+    const maxY = Math.abs(image.offsetHeight * scale - stage.clientHeight) / (2 * scale);
+
+    return {
+      x: limit(x, maxX, stage.clientWidth / scale),
+      y: limit(y, maxY, stage.clientHeight / scale),
+    };
+  };
+
+  /**
+   * Render the image with the pan clamped.
+   */
+  const setTransform = (element, { x, y, scale }) => {
+    const pan = clampPan(x, y, scale, dragging);
+    element.style.transform = `scale(${scale}) translate(${pan.x}px, ${pan.y}px)`;
+  };
+
+  /**
+   * Store the clamped pan in panzoom.
+   */
+  const constrainPan = (animate) => {
+    if (!panzoom || dragging) return;
+
+    const scale = panzoom.getScale();
+    const { x, y } = panzoom.getPan();
+    const pan = clampPan(x, y, scale);
+
+    if (pan.x === x && pan.y === y) return;
+
+    if (scale <= MIN_SCALE + SCALE_TOLERANCE) {
+      panzoom.reset({ animate: !reducedMotion.matches });
+      return;
+    }
+
+    panzoom.pan(pan.x, pan.y, { animate: animate && !reducedMotion.matches });
+  };
+
+  /**
+   * Spring the image back within the pan limit after a drag.
+   */
+  const onDragEnd = () => {
+    // Wait for the last drag frame to render.
+    requestAnimationFrame(() => {
+      dragging = false;
+      constrainPan(true);
+    });
+  };
+
+  /**
+   * Zoom with the mouse wheel or a trackpad pinch.
+   */
+  const onWheel = (event) => {
+    if (!panzoom) return;
+
+    // Zoom trackpad pinches in proportion to the gesture.
+    if (event.ctrlKey) {
+      event.preventDefault();
+      const scale = panzoom.getScale() * Math.exp(-event.deltaY * PINCH_SPEED);
+      panzoom.zoomToPoint(scale, event, { animate: false }, event);
+      return;
+    }
+
+    panzoom.zoomWithWheel(event, { step: WHEEL_STEP });
+  };
+
+  /**
+   * Zoom to a whole zoom level.
+   */
+  const zoomToLevel = (zoomLevel) => {
+    const target = Math.min(Math.max(zoomLevel, MIN_SCALE), MAX_SCALE);
+    announcer.textContent = Drupal.t('Zoom level @level', { '@level': target }, { context: 'Image viewer' });
+
+    if (target === MIN_SCALE) {
+      panzoom.reset({ animate: !reducedMotion.matches });
+      return;
+    }
+    panzoom.zoom(toScale(target), { animate: !reducedMotion.matches });
+  };
+
+  /**
+   * Center the zoomed image to the clicked point.
+   */
+  const onStageClick = (event) => {
+    if (!panzoom || !pointerStart) return;
+
+    const scale = panzoom.getScale();
+    const moved = Math.hypot(event.clientX - pointerStart.x, event.clientY - pointerStart.y);
+    if (scale <= MIN_SCALE + SCALE_TOLERANCE || moved > CLICK_TOLERANCE) return;
+
+    const rect = stage.getBoundingClientRect();
+    const dx = rect.left + rect.width / 2 - event.clientX;
+    const dy = rect.top + rect.height / 2 - event.clientY;
+    panzoom.pan(dx / scale, dy / scale, { animate: !reducedMotion.matches, relative: true });
+  };
+
+  /**
+   * Pan the zoomed image with the arrow keys.
+   */
+  const onKeydown = (event) => {
+    const direction = PAN_KEYS[event.key];
+    if (!direction || !panzoom) return;
+
+    const scale = panzoom.getScale();
+    if (scale <= MIN_SCALE + SCALE_TOLERANCE) return;
+
+    event.preventDefault();
+    panzoom.pan((direction[0] * PAN_STEP) / scale, (direction[1] * PAN_STEP) / scale, {
+      animate: !reducedMotion.matches,
+      relative: true,
+    });
+  };
+
+  /**
+   * Clean up the image viewer and return focus.
+   */
+  const onClose = () => {
+    panzoom?.reset({ animate: false });
+    panzoom?.destroy();
+    panzoom = null;
+    dragging = false;
+    image.removeAttribute('src');
+    setLoading(false);
+    document.documentElement.style.removeProperty('overflow');
+    opener?.focus();
+  };
+
+  /**
+   * Create the image viewer dialog.
+   */
+  const createDialog = () => {
+    dialog = document.createElement('dialog');
+    dialog.className = 'image-viewer__dialog';
+    dialog.tabIndex = -1;
+    dialog.setAttribute('aria-label', Drupal.t('Enlarged image', {}, { context: 'Image viewer' }));
+    dialog.innerHTML = `
+      <div class="image-viewer__bar image-viewer__bar--top">
+        <button type="button" class="image-viewer__button image-viewer__button--zoom-out">
+          <span class="visually-hidden">${Drupal.t('Zoom out', {}, { context: 'Image viewer' })}</span>
+        </button>
+        <span class="image-viewer__level"></span>
+        <button type="button" class="image-viewer__button image-viewer__button--zoom-in">
+          <span class="visually-hidden">${Drupal.t('Zoom in', {}, { context: 'Image viewer' })}</span>
+        </button>
+        <button type="button" class="image-viewer__button image-viewer__button--close">
+          <span class="image-viewer__button-label">${Drupal.t('Close', {}, { context: 'Image viewer' })}</span>
+        </button>
+      </div>
+      <div class="image-viewer__stage">
+        <img class="image-viewer__image" alt="">
+        <div class="image-viewer__status" role="status"></div>
+      </div>
+      <div class="visually-hidden" role="status"></div>
+      <div class="image-viewer__info" id="image-viewer-info" hidden>
+        <p class="image-viewer__caption"></p>
+      </div>
+      <div class="image-viewer__bar image-viewer__bar--bottom">
+        <button type="button" class="image-viewer__button image-viewer__button--info" aria-expanded="false" aria-controls="image-viewer-info">
+          <span class="visually-hidden">${Drupal.t('Image information', {}, { context: 'Image viewer' })}</span>
+        </button>
+      </div>
+    `;
+
+    stage = dialog.querySelector('.image-viewer__stage');
+    image = dialog.querySelector('.image-viewer__image');
+    caption = dialog.querySelector('.image-viewer__caption');
+    info = dialog.querySelector('.image-viewer__info');
+    infoButton = dialog.querySelector('.image-viewer__button--info');
+    bottomBar = dialog.querySelector('.image-viewer__bar--bottom');
+    status = dialog.querySelector('.image-viewer__status');
+    announcer = dialog.querySelector('.visually-hidden[role="status"]');
+    level = dialog.querySelector('.image-viewer__level');
+    zoomInButton = dialog.querySelector('.image-viewer__button--zoom-in');
+    zoomOutButton = dialog.querySelector('.image-viewer__button--zoom-out');
+
+    zoomInButton.addEventListener('click', () => {
+      if (isDisabled(zoomInButton)) return;
+      zoomToLevel(Math.floor(toLevel(panzoom.getScale()) + SCALE_TOLERANCE) + 1);
+    });
+
+    zoomOutButton.addEventListener('click', () => {
+      if (isDisabled(zoomOutButton)) return;
+      zoomToLevel(Math.ceil(toLevel(panzoom.getScale()) - SCALE_TOLERANCE) - 1);
+    });
+
+    infoButton.addEventListener('click', () => {
+      const expanded = infoButton.getAttribute('aria-expanded') !== 'true';
+      infoButton.setAttribute('aria-expanded', String(expanded));
+      info.hidden = !expanded;
+    });
+
+    dialog.querySelector('.image-viewer__button--close').addEventListener('click', () => dialog.close());
+    stage.addEventListener('wheel', onWheel, { passive: false });
+    stage.addEventListener('pointerdown', (event) => {
+      pointerStart = { x: event.clientX, y: event.clientY };
+    });
+    stage.addEventListener('click', onStageClick);
+    image.addEventListener('panzoomchange', updateControls);
+    // Animate only corrections that follow a button or key press.
+    image.addEventListener('panzoomchange', (event) => constrainPan(!event.detail.originalEvent));
+    image.addEventListener('panzoomstart', () => {
+      dragging = true;
+    });
+    image.addEventListener('panzoomend', onDragEnd);
+    window.addEventListener('resize', () => {
+      updateMaxScale();
+      constrainPan(false);
+    });
+    image.addEventListener('load', onImageLoad);
+    image.addEventListener('error', onImageError);
+    dialog.addEventListener('keydown', onKeydown);
+    dialog.addEventListener('close', onClose);
+
+    document.body.append(dialog);
+  };
+
+  /**
+   * Open the image viewer for a trigger.
+   */
+  const open = (trigger) => {
+    if (!dialog) createDialog();
+
+    opener = trigger;
+    const { width, height, alt, caption: text, credit } = trigger.dataset;
+
+    image.width = Number(width);
+    image.height = Number(height);
+    image.alt = alt ?? '';
+    image.style.visibility = 'hidden';
+    setLoading(true);
+    image.src = trigger.href;
+
+    const parts = [text, credit && `${Drupal.t('Photo', {}, { context: 'Image photographer' })}: ${credit}`].filter(
+      Boolean,
+    );
+    caption.textContent = parts.join(' ');
+    // Hide the info button when there is no caption or photographer.
+    bottomBar.hidden = !parts.length;
+    info.hidden = true;
+    infoButton.setAttribute('aria-expanded', 'false');
+    announcer.textContent = '';
+
+    document.documentElement.style.overflow = 'hidden';
+    dialog.showModal();
+    dialog.focus();
+
+    maxScale = MAX_SCALE;
+    panzoom = Panzoom(image, {
+      canvas: true,
+      cursor: '',
+      maxScale,
+      minScale: MIN_SCALE,
+      panOnlyWhenZoomed: true,
+      setTransform,
+    });
+    updateControls();
+  };
+
+  Drupal.behaviors.imageViewer = {
+    attach(context) {
+      once('image-viewer', '.image-viewer__trigger', context).forEach((trigger) => {
+        trigger.addEventListener('click', (event) => {
+          event.preventDefault();
+          open(trigger);
+        });
+      });
+    },
+  };
+})(Drupal, once);
