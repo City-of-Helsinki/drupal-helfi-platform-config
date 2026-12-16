@@ -6,17 +6,19 @@ namespace Drupal\helfi_search\Recommendations;
 
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityTypeBundleInfoInterface;
-use Drupal\Core\Extension\ModuleHandlerInterface;
 use Drupal\Core\State\StateInterface;
 use Drupal\helfi_api_base\Environment\EnvironmentResolverInterface;
 use Drupal\helfi_api_base\Environment\ProjectRoleEnum;
 use Drupal\helfi_search\Recommendations\DTO\RecommendationSettingsBundle;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
  * Reads the editor's recommendation settings of an entity.
  *
  * @see \Drupal\helfi_search\Plugin\Field\FieldType\RecommendationSettingsItem
  * @see \Drupal\helfi_search\Hook\RecommendationSettingsHooks
+ *
+ * @phpstan-import-type BundleSettings from \Drupal\helfi_search\Recommendations\DTO\RecommendationSettingsBundle
  */
 final readonly class RecommendationSettings {
 
@@ -25,39 +27,43 @@ final readonly class RecommendationSettings {
    */
   public const string FIELD_NAME = 'recommendation_settings';
 
+  /**
+   * The bundles that have recommendation settings.
+   *
+   * @var \Drupal\helfi_search\Recommendations\DTO\RecommendationSettingsBundle[]
+   */
+  private array $bundles;
+
+  /**
+   * Constructs a new instance.
+   *
+   * @phpstan-param list<BundleSettings> $bundles
+   */
   public function __construct(
     private EnvironmentResolverInterface $environmentResolver,
     private StateInterface $state,
-    private ModuleHandlerInterface $moduleHandler,
     private EntityTypeBundleInfoInterface $bundleInfo,
+    #[Autowire(param: 'helfi_search.recommendation_bundles')]
+    array $bundles = [],
   ) {
+    $this->bundles = array_map(RecommendationSettingsBundle::fromArray(...), $bundles);
   }
 
   /**
-   * Gets the bundles that opted in to the settings.
+   * Gets the bundles that have recommendation settings.
    *
    * @return \Drupal\helfi_search\Recommendations\DTO\RecommendationSettingsBundle[]
    *   The bundles.
    */
   public function getBundles(): array {
-    $bundles = [];
-
-    foreach ($this->moduleHandler->invokeAll('helfi_recommendation_settings_bundles') as $bundle) {
-      if (!$bundle instanceof RecommendationSettingsBundle) {
-        throw new \LogicException(sprintf('$bundle must be an instance of %s, %s given.', RecommendationSettingsBundle::class, get_debug_type($bundle)));
-      }
-
-      $bundles[] = $bundle;
-    }
-
-    return $bundles;
+    return $this->bundles;
   }
 
   /**
    * Gets the settings of a bundle.
    *
    * @return \Drupal\helfi_search\Recommendations\DTO\RecommendationSettingsBundle|null
-   *   The settings object, or NULL if the bundle did not opt in.
+   *   The settings object, or NULL if the bundle has no settings.
    */
   public function getBundle(string $entityTypeId, string $bundle): ?RecommendationSettingsBundle {
     return array_find($this->getBundles(), fn($configured) => $configured->entityType === $entityTypeId && $configured->bundle === $bundle);
@@ -152,7 +158,7 @@ final readonly class RecommendationSettings {
   /**
    * Content types that can be recommended.
    *
-   * These are the bundles that opted in to the settings.
+   * These are the bundles that have recommendation settings.
    *
    * @return array<string, string[]>
    *   Bundles, keyed by entity type.
@@ -178,7 +184,7 @@ final readonly class RecommendationSettings {
 
     foreach ($this->getBundles() as $bundle) {
       $info = $this->bundleInfo->getBundleInfo($bundle->entityType);
-      $options[$bundle->entityType][$bundle->bundle] = $bundle->label ?? $info[$bundle->bundle]['label'] ?? $bundle->bundle;
+      $options[$bundle->entityType][$bundle->bundle] = $bundle->getLabel() ?? $info[$bundle->bundle]['label'] ?? $bundle->bundle;
     }
 
     return $options;

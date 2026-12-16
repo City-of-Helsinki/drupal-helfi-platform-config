@@ -15,6 +15,7 @@ use Drupal\helfi_api_base\Environment\Project;
 use Drupal\helfi_search\Recommendations\RecommendationSettings;
 use Drupal\Tests\helfi_api_base\Traits\EnvironmentResolverTrait;
 use Drupal\Tests\helfi_platform_config\Kernel\KernelTestBase;
+use Drupal\Tests\helfi_search\Traits\RecommendationBundlesTrait;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -26,6 +27,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 class RecommendationSettingsFieldTest extends KernelTestBase {
 
   use EnvironmentResolverTrait;
+  use RecommendationBundlesTrait;
 
   /**
    * {@inheritdoc}
@@ -36,7 +38,6 @@ class RecommendationSettingsFieldTest extends KernelTestBase {
     'entity_test',
     'search_api',
     'helfi_search',
-    'helfi_search_test',
   ];
 
   /**

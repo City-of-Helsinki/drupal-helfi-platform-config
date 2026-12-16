@@ -4,28 +4,21 @@ declare(strict_types=1);
 
 namespace Drupal\helfi_search\Recommendations\DTO;
 
+use Drupal\Core\StringTranslation\TranslatableMarkup;
+
 /**
  * An entity type and bundle that has recommendation settings.
  *
- * Modules opt their bundles in to the recommendation settings field by
- * implementing hook_helfi_recommendation_settings_bundles().
+ * Built from the 'helfi_search.recommendation_bundles' service parameter.
  *
- * @code
- * #[Hook('helfi_recommendation_settings_bundles')]
- * public static function recommendationSettingsBundles(): array {
- *   return [
- *     new RecommendationSettingsBundle('node', 'page'),
- *     new RecommendationSettingsBundle(
- *       'node',
- *       'news_item',
- *       instances: ['etusivu'],
- *       contentTypes: ['node' => ['news_item']],
- *     ),
- *   ];
+ * @phpstan-type BundleSettings array{
+ *   entity_type: string,
+ *   bundle: string,
+ *   instances?: list<string>,
+ *   content_types?: array<string, list<string>>,
+ *   recommended_for_days?: int,
+ *   show_publish_date?: bool,
  * }
- * @endcode
- *
- * @see \Drupal\helfi_search\Hook\RecommendationSettingsHooks
  */
 final readonly class RecommendationSettingsBundle {
 
@@ -47,9 +40,6 @@ final readonly class RecommendationSettingsBundle {
    *   published, or NULL to recommend it regardless of its age.
    * @param bool $showPublishDate
    *   Whether recommended content of this bundle shows its publish date.
-   * @param string|\Stringable|null $label
-   *   Label of the bundle in the content type options, or NULL to use the
-   *   bundle label. Set this when the bundle may not exist on every instance.
    */
   public function __construct(
     public string $entityType,
@@ -58,8 +48,34 @@ final readonly class RecommendationSettingsBundle {
     public ?array $contentTypes = NULL,
     public ?int $recommendedForDays = NULL,
     public bool $showPublishDate = FALSE,
-    public string|\Stringable|null $label = NULL,
   ) {
+  }
+
+  /**
+   * Creates an instance from a service parameter item.
+   *
+   * @param BundleSettings $settings
+   *   The settings.
+   */
+  public static function fromArray(array $settings): self {
+    return new self(
+      entityType: $settings['entity_type'],
+      bundle: $settings['bundle'],
+      instances: $settings['instances'] ?? NULL,
+      contentTypes: $settings['content_types'] ?? NULL,
+      recommendedForDays: $settings['recommended_for_days'] ?? NULL,
+      showPublishDate: $settings['show_publish_date'] ?? FALSE,
+    );
+  }
+
+  /**
+   * Gets the label of the bundle.
+   */
+  public function getLabel(): ?TranslatableMarkup {
+    return match ($this->entityType) {
+      'tpr_service' => new TranslatableMarkup('Service', options: ['context' => 'Helfi search recommendations']),
+      default => NULL,
+    };
   }
 
 }

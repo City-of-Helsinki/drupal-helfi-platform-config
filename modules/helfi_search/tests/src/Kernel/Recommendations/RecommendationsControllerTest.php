@@ -9,13 +9,14 @@ use Drupal\entity_test\Entity\EntityTestMulRevPub;
 use Drupal\helfi_api_base\Environment\EnvironmentEnum;
 use Drupal\helfi_api_base\Environment\Project;
 use Drupal\helfi_search\Pipeline\Chunk;
-use Drupal\helfi_search\Recommendations\RecommendationSettings;
 use Drupal\helfi_search\Recommendations\RecommendationsController;
+use Drupal\helfi_search\Recommendations\RecommendationSettings;
 use Drupal\Tests\helfi_api_base\Traits\EnvironmentResolverTrait;
 use Drupal\Tests\helfi_platform_config\Kernel\KernelTestBase;
 use Drupal\Tests\helfi_platform_config\Traits\ElasticTrait;
-use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\Tests\helfi_search\Traits\EmbeddingStoreTrait;
+use Drupal\Tests\helfi_search\Traits\RecommendationBundlesTrait;
+use Drupal\Tests\user\Traits\UserCreationTrait;
 use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Psr7\Request;
 use PHPUnit\Framework\Attributes\Group;
@@ -32,6 +33,7 @@ class RecommendationsControllerTest extends KernelTestBase {
   use ElasticTrait;
   use EmbeddingStoreTrait;
   use EnvironmentResolverTrait;
+  use RecommendationBundlesTrait;
   use UserCreationTrait;
 
   /**
@@ -48,7 +50,6 @@ class RecommendationsControllerTest extends KernelTestBase {
     'search_api',
     'helfi_search',
     // Opts the test entity in to the recommendation settings.
-    'helfi_search_test',
   ];
 
   /**

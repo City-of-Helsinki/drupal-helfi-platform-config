@@ -15,6 +15,7 @@ use Drupal\Tests\helfi_api_base\Traits\EnvironmentResolverTrait;
 use Drupal\Tests\helfi_platform_config\Kernel\KernelTestBase;
 use Drupal\Tests\helfi_platform_config\Traits\ElasticTrait;
 use Drupal\Tests\helfi_search\Traits\EmbeddingStoreTrait;
+use Drupal\Tests\helfi_search\Traits\RecommendationBundlesTrait;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -28,6 +29,7 @@ class RecommendationFinderTest extends KernelTestBase {
   use ElasticTrait;
   use EmbeddingStoreTrait;
   use EnvironmentResolverTrait;
+  use RecommendationBundlesTrait;
 
   /**
    * {@inheritdoc}
@@ -37,7 +39,6 @@ class RecommendationFinderTest extends KernelTestBase {
     'entity_test',
     'search_api',
     'helfi_search',
-    'helfi_search_test',
   ];
 
   /**

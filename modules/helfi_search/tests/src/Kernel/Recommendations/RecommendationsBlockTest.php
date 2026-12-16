@@ -10,6 +10,7 @@ use Drupal\helfi_platform_config\EntityVersionMatcher;
 use Drupal\helfi_search\Plugin\Block\RecommendationsBlock;
 use Drupal\helfi_search\Recommendations\RecommendationSettings;
 use Drupal\Tests\helfi_platform_config\Kernel\KernelTestBase;
+use Drupal\Tests\helfi_search\Traits\RecommendationBundlesTrait;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -21,6 +22,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 #[RunTestsInSeparateProcesses]
 class RecommendationsBlockTest extends KernelTestBase {
 
+  use RecommendationBundlesTrait;
   use UserCreationTrait;
 
   /**
@@ -33,7 +35,6 @@ class RecommendationsBlockTest extends KernelTestBase {
     'search_api',
     'helfi_search',
     // Opts the test entity in to the recommendation settings.
-    'helfi_search_test',
   ];
 
   /**

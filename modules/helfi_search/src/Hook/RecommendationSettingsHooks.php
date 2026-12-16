@@ -10,13 +10,11 @@ use Drupal\Core\Field\BaseFieldDefinition;
 use Drupal\Core\Hook\Attribute\Hook;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\entity\BundleFieldDefinition;
-use Drupal\helfi_api_base\Environment\Project;
-use Drupal\helfi_search\Recommendations\DTO\RecommendationSettingsBundle;
 use Drupal\helfi_search\Recommendations\LegacySettingsMigrator;
 use Drupal\helfi_search\Recommendations\RecommendationSettings;
 
 /**
- * Adds the recommendation settings field to bundles that opt in.
+ * Adds the recommendation settings field to the configured bundles.
  */
 final readonly class RecommendationSettingsHooks {
 
@@ -24,45 +22,6 @@ final readonly class RecommendationSettingsHooks {
     private RecommendationSettings $settings,
     private EntityDefinitionUpdateManagerInterface $entityDefinitionUpdateManager,
   ) {
-  }
-
-  /**
-   * Implements hook_helfi_recommendation_settings_bundles().
-   *
-   * Content can be recommended from any instance, so the shared content types
-   * should be declared in a module that is enabled on all instances that use
-   * recommendations.
-   *
-   * @return \Drupal\helfi_search\Recommendations\DTO\RecommendationSettingsBundle[]
-   *   The bundles.
-   */
-  #[Hook('helfi_recommendation_settings_bundles')]
-  public static function recommendationSettingsBundles(): array {
-    return [
-      new RecommendationSettingsBundle(
-        'node',
-        'news_article',
-        // News only recommends other news from etusivu.
-        instances: [Project::ETUSIVU],
-        contentTypes: ['node' => ['news_article', 'news_item']],
-        recommendedForDays: 365,
-        showPublishDate: TRUE,
-      ),
-      new RecommendationSettingsBundle(
-        'node',
-        'news_item',
-        instances: [Project::ETUSIVU],
-        contentTypes: ['node' => ['news_article', 'news_item']],
-        recommendedForDays: 365,
-        showPublishDate: TRUE,
-      ),
-      new RecommendationSettingsBundle('node', 'page'),
-      new RecommendationSettingsBundle(
-        'tpr_service',
-        'tpr_service',
-        label: new TranslatableMarkup('Service', options: ['context' => 'Helfi search recommendations']),
-      ),
-    ];
   }
 
   /**
