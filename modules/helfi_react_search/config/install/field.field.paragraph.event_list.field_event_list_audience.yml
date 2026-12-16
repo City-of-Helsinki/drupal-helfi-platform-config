@@ -10,7 +10,7 @@ field_name: field_event_list_audience
 entity_type: paragraph
 bundle: event_list
 label: 'Target group'
-description: 'Filter content by target group.'
+description: ''
 required: false
 translatable: false
 default_value: {  }

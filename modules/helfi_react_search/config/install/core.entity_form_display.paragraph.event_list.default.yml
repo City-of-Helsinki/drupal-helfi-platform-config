@@ -51,7 +51,7 @@ third_party_settings:
         classes: ''
         show_empty_fields: false
         id: ''
-        open: false
+        open: true
         description: 'Select the filters based on which the content will be imported.'
         required_fields: false
     group_search_filters:
@@ -73,7 +73,7 @@ third_party_settings:
         classes: ''
         show_empty_fields: false
         id: ''
-        open: false
+        open: true
         description: 'Select which filters are shown to users.'
         required_fields: false
 id: paragraph.event_list.default
