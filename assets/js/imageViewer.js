@@ -74,7 +74,7 @@ import Panzoom from '@panzoom/panzoom';
   const onImageLoad = () => {
     if (!dialog.open) return;
     setLoading(false);
-    image.style.removeProperty('visibility');
+    image.style.removeProperty('opacity');
     updateMaxScale();
   };
 
@@ -270,7 +270,7 @@ import Panzoom from '@panzoom/panzoom';
     image.width = Number(width);
     image.height = Number(height);
     image.alt = alt ?? '';
-    image.style.visibility = 'hidden';
+    image.style.opacity = '0';
     setLoading(true);
     image.src = trigger.href;
 
@@ -339,6 +339,10 @@ import Panzoom from '@panzoom/panzoom';
     dialog.tabIndex = -1;
     dialog.setAttribute('aria-label', Drupal.t('Enlarged image', {}, { context: 'Image viewer' }));
     dialog.innerHTML = `
+      <div class="image-viewer__stage">
+        <img class="image-viewer__image" alt="" tabindex="-1">
+        <div class="image-viewer__status" role="status"></div>
+      </div>
       <div class="image-viewer__bar image-viewer__bar--top">
         <button type="button" class="image-viewer__button image-viewer__button--hide-controls">
           <span class="image-viewer__button-label">${Drupal.t('Hide controls', {}, { context: 'Image viewer' })}</span>
@@ -357,10 +361,6 @@ import Panzoom from '@panzoom/panzoom';
       <button type="button" class="image-viewer__button image-viewer__button--show-controls">
         <span class="image-viewer__button-label">${Drupal.t('Show controls', {}, { context: 'Image viewer' })}</span>
       </button>
-      <div class="image-viewer__stage">
-        <img class="image-viewer__image" alt="">
-        <div class="image-viewer__status" role="status"></div>
-      </div>
       <div class="visually-hidden" role="status"></div>
       <div class="image-viewer__info" id="image-viewer-info" hidden>
         <p class="image-viewer__caption"></p>
@@ -417,12 +417,12 @@ import Panzoom from '@panzoom/panzoom';
 
     previousButton.addEventListener('click', () => {
       if (isDisabled(previousButton)) return;
-      showImage(current - 1);
+      navigate(-1);
     });
 
     nextButton.addEventListener('click', () => {
       if (isDisabled(nextButton)) return;
-      showImage(current + 1);
+      navigate(1);
     });
 
     hideControlsButton.addEventListener('click', () => setControlsHidden(true));
@@ -469,7 +469,6 @@ import Panzoom from '@panzoom/panzoom';
 
     document.documentElement.style.overflow = 'hidden';
     dialog.showModal();
-    dialog.focus();
 
     panzoom = Panzoom(image, {
       canvas: true,
@@ -480,6 +479,8 @@ import Panzoom from '@panzoom/panzoom';
       setTransform,
     });
     showImage(index);
+    // Focus the image when it has a text alternative.
+    (image.alt ? image : dialog).focus();
   };
 
   Drupal.behaviors.imageViewer = {
