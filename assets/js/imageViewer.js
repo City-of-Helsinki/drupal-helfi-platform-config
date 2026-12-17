@@ -43,6 +43,12 @@ import Panzoom from '@panzoom/panzoom';
   let zoomOutButton;
   let hideControlsButton;
   let showControlsButton;
+  let navigation;
+  let counter;
+  let previousButton;
+  let nextButton;
+  let triggers = [];
+  let current = 0;
   let panzoom;
   let opener;
   let status;
@@ -254,6 +260,43 @@ import Panzoom from '@panzoom/panzoom';
   };
 
   /**
+   * Show the image of a trigger and reset the zoom.
+   */
+  const showImage = (index) => {
+    current = index;
+    const trigger = triggers[current];
+    const { width, height, alt, caption: text, credit } = trigger.dataset;
+
+    image.width = Number(width);
+    image.height = Number(height);
+    image.alt = alt ?? '';
+    image.style.visibility = 'hidden';
+    setLoading(true);
+    image.src = trigger.href;
+
+    const parts = [text, credit && `${Drupal.t('Photo', {}, { context: 'Image photographer' })}: ${credit}`].filter(
+      Boolean,
+    );
+    caption.textContent = parts.join(' ');
+    // Hide the info button when there is no caption or photographer.
+    infoButton.hidden = !parts.length;
+    if (!parts.length) {
+      info.hidden = true;
+      infoButton.setAttribute('aria-expanded', 'false');
+    }
+
+    counter.textContent = `${current + 1} / ${triggers.length}`;
+    previousButton.setAttribute('aria-disabled', String(current === 0));
+    nextButton.setAttribute('aria-disabled', String(current === triggers.length - 1));
+
+    announcer.textContent = '';
+    maxScale = MAX_SCALE;
+    panzoom.setOptions({ maxScale });
+    panzoom.reset({ animate: false });
+    updateControls();
+  };
+
+  /**
    * Hide or show the bars and move focus to the button that reverts it.
    */
   const setControlsHidden = (hidden) => {
@@ -314,6 +357,15 @@ import Panzoom from '@panzoom/panzoom';
         <button type="button" class="image-viewer__button image-viewer__button--info" aria-expanded="false" aria-controls="image-viewer-info">
           <span class="visually-hidden">${Drupal.t('Image information', {}, { context: 'Image viewer' })}</span>
         </button>
+        <div class="image-viewer__navigation">
+          <button type="button" class="image-viewer__button image-viewer__button--previous">
+            <span class="visually-hidden">${Drupal.t('Previous image', {}, { context: 'Image viewer' })}</span>
+          </button>
+          <span class="image-viewer__counter"></span>
+          <button type="button" class="image-viewer__button image-viewer__button--next">
+            <span class="visually-hidden">${Drupal.t('Next image', {}, { context: 'Image viewer' })}</span>
+          </button>
+        </div>
       </div>
     `;
 
@@ -330,6 +382,10 @@ import Panzoom from '@panzoom/panzoom';
     zoomOutButton = dialog.querySelector('.image-viewer__button--zoom-out');
     hideControlsButton = dialog.querySelector('.image-viewer__button--hide-controls');
     showControlsButton = dialog.querySelector('.image-viewer__button--show-controls');
+    navigation = dialog.querySelector('.image-viewer__navigation');
+    counter = dialog.querySelector('.image-viewer__counter');
+    previousButton = dialog.querySelector('.image-viewer__button--previous');
+    nextButton = dialog.querySelector('.image-viewer__button--next');
 
     zoomInButton.addEventListener('click', () => {
       if (isDisabled(zoomInButton)) return;
@@ -345,6 +401,16 @@ import Panzoom from '@panzoom/panzoom';
       const expanded = infoButton.getAttribute('aria-expanded') !== 'true';
       infoButton.setAttribute('aria-expanded', String(expanded));
       info.hidden = !expanded;
+    });
+
+    previousButton.addEventListener('click', () => {
+      if (isDisabled(previousButton)) return;
+      showImage(current - 1);
+    });
+
+    nextButton.addEventListener('click', () => {
+      if (isDisabled(nextButton)) return;
+      showImage(current + 1);
     });
 
     hideControlsButton.addEventListener('click', () => setControlsHidden(true));
@@ -375,37 +441,24 @@ import Panzoom from '@panzoom/panzoom';
   };
 
   /**
-   * Open the image viewer for a trigger.
+   * Open the image viewer at a trigger of a list of triggers.
    */
-  const open = (trigger) => {
+  const open = (list, index) => {
     if (!dialog) createDialog();
 
-    opener = trigger;
-    const { width, height, alt, caption: text, credit } = trigger.dataset;
-
-    image.width = Number(width);
-    image.height = Number(height);
-    image.alt = alt ?? '';
-    image.style.visibility = 'hidden';
-    setLoading(true);
-    image.src = trigger.href;
-
-    const parts = [text, credit && `${Drupal.t('Photo', {}, { context: 'Image photographer' })}: ${credit}`].filter(
-      Boolean,
-    );
-    caption.textContent = parts.join(' ');
-    // Hide the info button when there is no caption or photographer.
-    bottomBar.hidden = !parts.length;
+    triggers = list;
+    opener = triggers[index];
+    // Hide the bottom bar when there is no caption, photographer or navigation.
+    bottomBar.hidden = triggers.length < 2 && triggers.every(({ dataset }) => !dataset.caption && !dataset.credit);
+    navigation.hidden = triggers.length < 2;
     info.hidden = true;
     infoButton.setAttribute('aria-expanded', 'false');
-    announcer.textContent = '';
     dialog.classList.remove('image-viewer__dialog--controls-hidden');
 
     document.documentElement.style.overflow = 'hidden';
     dialog.showModal();
     dialog.focus();
 
-    maxScale = MAX_SCALE;
     panzoom = Panzoom(image, {
       canvas: true,
       cursor: '',
@@ -414,7 +467,7 @@ import Panzoom from '@panzoom/panzoom';
       panOnlyWhenZoomed: true,
       setTransform,
     });
-    updateControls();
+    showImage(index);
   };
 
   Drupal.behaviors.imageViewer = {
@@ -422,7 +475,10 @@ import Panzoom from '@panzoom/panzoom';
       once('image-viewer', '.image-viewer__trigger', context).forEach((trigger) => {
         trigger.addEventListener('click', (event) => {
           event.preventDefault();
-          open(trigger);
+          // Browse the images of the same gallery.
+          const gallery = trigger.closest('.image-gallery');
+          const list = gallery ? [...gallery.querySelectorAll('.image-viewer__trigger')] : [trigger];
+          open(list, list.indexOf(trigger));
         });
       });
     },

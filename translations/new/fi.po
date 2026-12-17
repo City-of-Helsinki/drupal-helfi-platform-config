@@ -508,6 +508,14 @@ msgid "Show controls"
 msgstr "Näytä ohjaimet"
 
 msgctxt "Image viewer"
+msgid "Previous image"
+msgstr "Edellinen kuva"
+
+msgctxt "Image viewer"
+msgid "Next image"
+msgstr "Seuraava kuva"
+
+msgctxt "Image viewer"
 msgid "Zoom out"
 msgstr "Loitonna"
 

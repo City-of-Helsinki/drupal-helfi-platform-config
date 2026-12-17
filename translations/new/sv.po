@@ -52,6 +52,14 @@ msgid "Show controls"
 msgstr "Visa kontroller"
 
 msgctxt "Image viewer"
+msgid "Previous image"
+msgstr "Föregående bild"
+
+msgctxt "Image viewer"
+msgid "Next image"
+msgstr "Nästa bild"
+
+msgctxt "Image viewer"
 msgid "Zoom out"
 msgstr "Zooma ut"
 
