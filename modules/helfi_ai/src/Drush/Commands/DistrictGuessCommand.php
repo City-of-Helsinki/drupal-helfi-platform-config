@@ -6,6 +6,7 @@ namespace Drupal\helfi_ai\Drush\Commands;
 
 use Drupal\Core\Cache\MemoryCache\MemoryCacheInterface;
 use Drupal\Core\Entity\ContentEntityInterface;
+use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\helfi_ai\District\DistrictGuesser;
 use Drupal\helfi_ai\District\DistrictGuessRepository;
@@ -74,36 +75,102 @@ final class DistrictGuessCommand extends Command {
     #[Option(description: 'Mark at most this many translations')]
     ?int $limit = NULL,
   ): int {
-    if (!$this->scheduler->hasSubscribers()) {
-      $output->writeln('<error>No module subscribes to DistrictGuessInputEvent, so nothing would be guessed.</error>');
+    $error = $this->validate($bundle, $nid, $since, $outdated, $failed);
+    if ($error !== NULL) {
+      $output->writeln("<error>$error</error>");
       return self::FAILURE;
+    }
+
+    $count = $outdated || $failed
+      ? $this->markByState($outdated, $failed, $force, $langcode, $limit, $dryRun)
+      : $this->markNodes($this->nodeIds($bundle, $nid, $since), $langcode, $limit, $force, $dryRun);
+    $this->report($output, $count, $dryRun);
+
+    return self::SUCCESS;
+  }
+
+  /**
+   * Validates the options.
+   *
+   * @param string|null $bundle
+   *   The --bundle option.
+   * @param string|null $nid
+   *   The --nid option.
+   * @param string|null $since
+   *   The --since option.
+   * @param bool $outdated
+   *   The --outdated option.
+   * @param bool $failed
+   *   The --failed option.
+   *
+   * @return string|null
+   *   An error message, or NULL when the options are valid.
+   */
+  private function validate(?string $bundle, ?string $nid, ?string $since, bool $outdated, bool $failed): ?string {
+    if (!$this->scheduler->hasSubscribers()) {
+      return 'No module subscribes to DistrictGuessInputEvent, so nothing would be guessed.';
     }
     if ($outdated && $failed) {
-      $output->writeln('<error>Use --outdated and --failed separately.</error>');
-      return self::FAILURE;
+      return 'Use --outdated and --failed separately.';
     }
     if (($outdated || $failed) && ($bundle !== NULL || $nid !== NULL || $since !== NULL)) {
-      $output->writeln('<error>--outdated and --failed cannot be combined with --bundle, --nid or --since.</error>');
-      return self::FAILURE;
+      return '--outdated and --failed cannot be combined with --bundle, --nid or --since.';
     }
+    if ($since !== NULL && strtotime($since) === FALSE) {
+      return "Invalid date: $since";
+    }
+    return NULL;
+  }
 
-    if ($outdated || $failed) {
-      $keys = $this->repository->findKeys(
-        $failed ? GuessState::Failed : GuessState::Ready,
-        $outdated ? DistrictGuesser::VERSION : NULL,
-        $langcode,
-        $limit,
-      );
-      if (!$dryRun) {
-        foreach ($keys as $key) {
-          // A failed row is retried even if its text has not changed.
-          $this->repository->markPending($key['entity_type'], $key['entity_id'], $key['langcode'], $failed || $force);
-        }
+  /**
+   * Marks existing rows that are outdated or failed.
+   *
+   * @param bool $outdated
+   *   Whether to mark guesses made with an older version.
+   * @param bool $failed
+   *   Whether to mark failed guesses.
+   * @param bool $force
+   *   Whether to guess again even if the text has not changed.
+   * @param string|null $langcode
+   *   Only this language, or NULL for all.
+   * @param int|null $limit
+   *   The maximum number of translations, or NULL for no limit.
+   * @param bool $dryRun
+   *   Whether to only count.
+   *
+   * @return int
+   *   The number of translations.
+   */
+  private function markByState(bool $outdated, bool $failed, bool $force, ?string $langcode, ?int $limit, bool $dryRun): int {
+    $keys = $this->repository->findKeys(
+      $failed ? GuessState::Failed : GuessState::Ready,
+      $outdated ? DistrictGuesser::VERSION : NULL,
+      $langcode,
+      $limit,
+    );
+    if (!$dryRun) {
+      foreach ($keys as $key) {
+        // A failed row is retried even if its text has not changed.
+        $this->repository->markPending($key['entity_type'], $key['entity_id'], $key['langcode'], $failed || $force);
       }
-      $this->report($output, count($keys), $dryRun);
-      return self::SUCCESS;
     }
+    return count($keys);
+  }
 
+  /**
+   * Gets the IDs of the nodes to mark.
+   *
+   * @param string|null $bundle
+   *   Comma-separated bundles, or NULL for all.
+   * @param string|null $nid
+   *   Comma-separated node IDs, or NULL for all.
+   * @param string|null $since
+   *   A date; only nodes changed since then. NULL for all.
+   *
+   * @return array<int|string>
+   *   The node IDs.
+   */
+  private function nodeIds(?string $bundle, ?string $nid, ?string $since): array {
     $query = $this->entityTypeManager->getStorage('node')->getQuery()
       ->accessCheck(FALSE)
       ->sort('nid');
@@ -114,31 +181,39 @@ final class DistrictGuessCommand extends Command {
       $query->condition('nid', self::split($nid), 'IN');
     }
     if ($since !== NULL) {
-      $timestamp = strtotime($since);
-      if ($timestamp === FALSE) {
-        $output->writeln("<error>Invalid date: $since</error>");
-        return self::FAILURE;
-      }
-      $query->condition('changed', $timestamp, '>=');
+      $query->condition('changed', (int) strtotime($since), '>=');
     }
+    return $query->execute();
+  }
 
+  /**
+   * Marks the translations of nodes.
+   *
+   * @param array<int|string> $ids
+   *   The node IDs.
+   * @param string|null $langcode
+   *   Only this language, or NULL for all.
+   * @param int|null $limit
+   *   The maximum number of translations, or NULL for no limit.
+   * @param bool $force
+   *   Whether to guess again even if the text has not changed.
+   * @param bool $dryRun
+   *   Whether to only count.
+   *
+   * @return int
+   *   The number of translations.
+   */
+  private function markNodes(array $ids, ?string $langcode, ?int $limit, bool $force, bool $dryRun): int {
     $count = 0;
     $storage = $this->entityTypeManager->getStorage('node');
-    foreach (array_chunk($query->execute(), self::BATCH_SIZE) as $ids) {
-      foreach ($storage->loadMultiple($ids) as $node) {
-        if (!$node instanceof ContentEntityInterface) {
-          continue;
-        }
-        $langcodes = $langcode !== NULL ? [$langcode] : array_keys($node->getTranslationLanguages());
-        foreach ($langcodes as $code) {
+    foreach (array_chunk($ids, self::BATCH_SIZE) as $chunk) {
+      foreach ($storage->loadMultiple($chunk) as $node) {
+        foreach ($this->langcodes($node, $langcode) as $code) {
           if ($limit !== NULL && $count >= $limit) {
-            break 3;
-          }
-          if (!$node->hasTranslation($code)) {
-            continue;
+            return $count;
           }
           if (!$dryRun) {
-            $this->repository->markPending('node', (string) $node->id(), (string) $code, $force);
+            $this->repository->markPending('node', (string) $node->id(), $code, $force);
           }
           $count++;
         }
@@ -146,9 +221,28 @@ final class DistrictGuessCommand extends Command {
       // Keep memory flat on large backfills.
       $this->memoryCache->deleteAll();
     }
-    $this->report($output, $count, $dryRun);
+    return $count;
+  }
 
-    return self::SUCCESS;
+  /**
+   * Gets the translations of a node to mark.
+   *
+   * @param \Drupal\Core\Entity\EntityInterface $node
+   *   The node.
+   * @param string|null $langcode
+   *   Only this language, or NULL for all.
+   *
+   * @return list<string>
+   *   The language codes.
+   */
+  private function langcodes(EntityInterface $node, ?string $langcode): array {
+    if (!$node instanceof ContentEntityInterface) {
+      return [];
+    }
+    if ($langcode === NULL) {
+      return array_map('strval', array_keys($node->getTranslationLanguages()));
+    }
+    return $node->hasTranslation($langcode) ? [$langcode] : [];
   }
 
   /**

@@ -246,13 +246,19 @@ class DistrictResolver {
     $number = $mention->number !== NULL ? self::normalizeHouseNumber($mention->number) : '';
     $candidates = [trim($mention->baseForm . ' ' . $number)];
 
-    if (preg_match('/^(\d+)\s*-/', $number, $matches) === 1) {
+    if (preg_match('/^(\d+)\s*-/u', $number, $matches) === 1) {
       $candidates[] = trim($mention->baseForm . ' ' . $matches[1]);
     }
 
     foreach ($number !== '' ? $candidates : [] as $address) {
       $address = (string) preg_replace('/\s+/u', ' ', $address);
-      $districts = $this->lookup('Osoiteluettelo_piste_rekisteritiedot', ['katuosoite', 'adress'], $address, 'kaupunginosa_tunnus', self::CACHE_TTL);
+      $districts = $this->lookup(
+        'Osoiteluettelo_piste_rekisteritiedot',
+        ['katuosoite', 'adress'],
+        $address,
+        'kaupunginosa_tunnus',
+        self::CACHE_TTL,
+      );
       if ($districts) {
         return [$districts, TRUE, 'Osoiteluettelo_piste_rekisteritiedot'];
       }
@@ -298,7 +304,7 @@ class DistrictResolver {
    */
   private static function normalizeHouseNumber(string $number): string {
     $number = self::normalizeDashes(trim($number));
-    $number = (string) preg_replace('/\s*-\s*/', '-', $number);
+    $number = (string) preg_replace('/\s*-\s*/u', '-', $number);
 
     return (string) preg_replace_callback('/(\d)\s*(\p{L})\b/u', fn (array $m) => $m[1] . mb_strtolower($m[2]), $number);
   }
@@ -336,7 +342,7 @@ class DistrictResolver {
    * @throws \Drupal\helfi_ai\District\WfsException
    */
   private function lookup(string $layer, string|array $fields, string $value, string $districtField, int $ttl): array {
-    $cid = sprintf('helfi_ai:district:%s:%s', $layer, sha1($value));
+    $cid = sprintf('helfi_ai:district:%s:%s', $layer, hash('sha256', $value));
 
     if ($cached = $this->cache->get($cid)) {
       return $cached->data;
@@ -350,7 +356,11 @@ class DistrictResolver {
     foreach ($this->wfs->getFeatures($layer, $filter, [$districtField]) as $row) {
       $raw = $row[$districtField] ?? NULL;
       // A plan may span districts: "047" or "047,048".
-      $parts = is_int($raw) ? [$raw] : preg_split('/\D+/', is_string($raw) ? $raw : '', flags: PREG_SPLIT_NO_EMPTY);
+      $parts = match (TRUE) {
+        is_int($raw) => [$raw],
+        is_string($raw) => preg_split('/\D+/', $raw, flags: PREG_SPLIT_NO_EMPTY),
+        default => [],
+      };
 
       foreach ($parts ?: [] as $part) {
         if ($number = Districts::normalize($part)) {

@@ -81,7 +81,8 @@ class DistrictGuesser {
             ],
             'number' => [
               'type' => ['string', 'null'],
-              'description' => "House number in register format ('1 A', '11-13') for addresses; the number for number types; otherwise null.",
+              'description' => "House number in register format ('1 A', '11-13') for addresses; "
+              . 'the number for number types; otherwise null.',
             ],
             'role' => [
               'type' => 'string',

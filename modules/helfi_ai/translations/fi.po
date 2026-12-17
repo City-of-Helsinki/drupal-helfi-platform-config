@@ -168,8 +168,8 @@ msgid "District"
 msgstr "Kaupunginosa"
 
 msgctxt "Helfi AI"
-msgid "The number of the Helsinki district (kaupunginosa) the content concerns, guessed in the background with AI and the city registers."
-msgstr "Sen Helsingin kaupunginosan numero, jota sisältö koskee. Arvataan taustalla tekoälyn ja kaupungin rekisterien avulla."
+msgid "The Helsinki district the content concerns, guessed in the background with AI and the city registers."
+msgstr "Helsingin kaupunginosa, jota sisältö koskee. Arvataan taustalla tekoälyn ja kaupungin rekisterien avulla."
 
 msgctxt "Helfi AI"
 msgid "District guess queue"

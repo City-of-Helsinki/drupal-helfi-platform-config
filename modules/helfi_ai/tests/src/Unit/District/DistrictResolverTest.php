@@ -582,8 +582,8 @@ class DistrictResolverTest extends UnitTestCase {
       self::mention(MentionType::Block, '47999', '47999'),
     ]);
 
-    $found = $cache->get('helfi_ai:district:Helsingin_korttelit:' . sha1('0910470201'));
-    $missing = $cache->get('helfi_ai:district:Helsingin_korttelit:' . sha1('0910470999'));
+    $found = $cache->get('helfi_ai:district:Helsingin_korttelit:' . hash('sha256', '0910470201'));
+    $missing = $cache->get('helfi_ai:district:Helsingin_korttelit:' . hash('sha256', '0910470999'));
     $this->assertNotFalse($found);
     $this->assertNotFalse($missing);
     $this->assertSame($now + 604800, $found->expire);

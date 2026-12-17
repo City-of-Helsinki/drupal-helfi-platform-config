@@ -162,8 +162,8 @@ msgid "District"
 msgstr "Stadsdel"
 
 msgctxt "Helfi AI"
-msgid "The number of the Helsinki district (kaupunginosa) the content concerns, guessed in the background with AI and the city registers."
-msgstr "Numret på den stadsdel i Helsingfors som innehållet gäller. Gissas i bakgrunden med hjälp av AI och stadens register."
+msgid "The Helsinki district the content concerns, guessed in the background with AI and the city registers."
+msgstr "Den stadsdel i Helsingfors som innehållet gäller. Gissas i bakgrunden med hjälp av AI och stadens register."
 
 msgctxt "Helfi AI"
 msgid "District guess queue"

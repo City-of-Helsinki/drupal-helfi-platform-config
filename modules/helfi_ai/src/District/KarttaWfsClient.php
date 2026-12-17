@@ -61,7 +61,8 @@ class KarttaWfsClient {
       // The message of a Guzzle error contains the URL, and the filter in it
       // contains place names from the document.
       $status = $e instanceof RequestException ? $e->getResponse()?->getStatusCode() : NULL;
-      throw new WfsException(sprintf('WFS request to %s failed: %s', $layer, $status ? 'HTTP ' . $status : (new \ReflectionClass($e))->getShortName()), previous: $e);
+      $reason = $status ? 'HTTP ' . $status : (new \ReflectionClass($e))->getShortName();
+      throw new WfsException(sprintf('WFS request to %s failed: %s', $layer, $reason), previous: $e);
     }
 
     // An invalid filter gives HTTP 200 with an XML exception report.

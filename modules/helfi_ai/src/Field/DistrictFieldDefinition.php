@@ -26,7 +26,11 @@ final class DistrictFieldDefinition {
     return [
       'district' => BaseFieldDefinition::create('integer')
         ->setLabel(new TranslatableMarkup('District', [], ['context' => 'Helfi AI']))
-        ->setDescription(new TranslatableMarkup('The number of the Helsinki district (kaupunginosa) the content concerns, guessed in the background with AI and the city registers.', [], ['context' => 'Helfi AI']))
+        ->setDescription(new TranslatableMarkup(
+          'The Helsinki district the content concerns, guessed in the background with AI and the city registers.',
+          [],
+          ['context' => 'Helfi AI'],
+        ))
         ->setComputed(TRUE)
         ->setReadOnly(TRUE)
         ->setTranslatable(TRUE)
