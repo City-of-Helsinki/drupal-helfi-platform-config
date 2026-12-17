@@ -368,23 +368,8 @@ import Panzoom from '@panzoom/panzoom';
         <img class="image-viewer__image" alt="" tabindex="-1">
         <div class="image-viewer__status" role="status"></div>
       </div>
-      <div class="image-viewer__bar image-viewer__bar--top">
-        <button type="button" class="image-viewer__button image-viewer__button--hide-controls">
-          <span class="image-viewer__button-label">${Drupal.t('Hide controls', {}, { context: 'Image viewer' })}</span>
-        </button>
-        <button type="button" class="image-viewer__button image-viewer__button--zoom-out">
-          <span class="visually-hidden">${Drupal.t('Zoom out', {}, { context: 'Image viewer' })}</span>
-        </button>
-        <span class="image-viewer__level"></span>
-        <button type="button" class="image-viewer__button image-viewer__button--zoom-in">
-          <span class="visually-hidden">${Drupal.t('Zoom in', {}, { context: 'Image viewer' })}</span>
-        </button>
-        <button type="button" class="image-viewer__button image-viewer__button--close">
-          <span class="image-viewer__button-label">${Drupal.t('Close', {}, { context: 'Image viewer' })}</span>
-        </button>
-      </div>
-      <button type="button" class="image-viewer__button image-viewer__button--show-controls">
-        <span class="image-viewer__button-label">${Drupal.t('Show controls', {}, { context: 'Image viewer' })}</span>
+      <button type="button" class="image-viewer__button image-viewer__button--close">
+        <span class="image-viewer__button-label">${Drupal.t('Close', {}, { context: 'Image viewer' })}</span>
       </button>
       <div class="visually-hidden" role="status"></div>
       <div class="image-viewer__info" id="image-viewer-info" hidden>
@@ -404,6 +389,21 @@ import Panzoom from '@panzoom/panzoom';
           </button>
         </div>
       </div>
+      <div class="image-viewer__bar image-viewer__bar--top">
+        <button type="button" class="image-viewer__button image-viewer__button--hide-controls">
+          <span class="image-viewer__button-label">${Drupal.t('Hide controls', {}, { context: 'Image viewer' })}</span>
+        </button>
+        <button type="button" class="image-viewer__button image-viewer__button--zoom-out">
+          <span class="visually-hidden">${Drupal.t('Zoom out', {}, { context: 'Image viewer' })}</span>
+        </button>
+        <span class="image-viewer__level"></span>
+        <button type="button" class="image-viewer__button image-viewer__button--zoom-in">
+          <span class="visually-hidden">${Drupal.t('Zoom in', {}, { context: 'Image viewer' })}</span>
+        </button>
+      </div>
+      <button type="button" class="image-viewer__button image-viewer__button--show-controls">
+        <span class="image-viewer__button-label">${Drupal.t('Show controls', {}, { context: 'Image viewer' })}</span>
+      </button>
     `;
 
     stage = dialog.querySelector('.image-viewer__stage');
