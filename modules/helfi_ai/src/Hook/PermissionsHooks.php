@@ -30,6 +30,10 @@ class PermissionsHooks {
         'use helfi ai title suggestion',
         'use helfi ai summary',
       ],
+      'content_producer' => [
+        'use helfi ai title suggestion',
+        'use helfi ai summary',
+      ],
     ];
   }
 
