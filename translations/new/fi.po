@@ -517,7 +517,7 @@ msgstr "Seuraava kuva"
 
 msgctxt "Image viewer"
 msgid "Image @current of @total"
-msgstr "Kuva @current / @total"
+msgstr "Kuva @current, kuvia yhteensä @total"
 
 msgctxt "Image viewer"
 msgid "Zoom out"
