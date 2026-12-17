@@ -211,7 +211,14 @@ final class LinkedEventsSelect2Widget extends Select2Widget {
       if (isset($options[$item->id])) {
         continue;
       }
-      $options[$item->id] = $this->getOptionLabel((string) json_encode($item));
+      $json = (string) json_encode($item);
+
+      // Options use the yso-code as the value. Cache the full keyword data
+      // so that the selected keyword can be stored on submit.
+      // @see self::massageFormValues()
+      self::cacheKeywordJson($json);
+
+      $options[$item->id] = $this->getOptionLabel($json);
     }
 
     natcasesort($options);

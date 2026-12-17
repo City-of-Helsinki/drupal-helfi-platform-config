@@ -172,6 +172,12 @@ class LinkedEventsSelect2WidgetTest extends KernelTestBase {
     $this->assertTrue($element['#multiple']);
     // Nothing is selected by default, even though there are options.
     $this->assertEmpty($element['#default_value']);
+    // Keyword data of every option is available, so that any of them can be
+    // stored on submit.
+    $this->assertSame(
+      ['id' => 'yso:p2433', 'name' => ['fi' => 'ikääntyneet', 'en' => 'older people']],
+      json_decode((string) LinkedEventsSelect2Widget::getKeywordJson('yso:p2433'), TRUE),
+    );
 
     // Options are cached, so no further requests are made. Selected
     // values are kept as they are even if the API data has changed.
