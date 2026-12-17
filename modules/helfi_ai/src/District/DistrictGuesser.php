@@ -41,6 +41,12 @@ class DistrictGuesser {
   public const float DEFAULT_THRESHOLD = 0.4;
 
   /**
+   * Description of the house number in the place-mentions schema.
+   */
+  private const string NUMBER_DESCRIPTION = "House number in register format ('1 A', '11-13') for addresses; "
+    . 'the number for number types; otherwise null.';
+
+  /**
    * JSON schema of the place-mentions response.
    *
    * The descriptions guide the model, so keep them in step with the service
@@ -81,8 +87,7 @@ class DistrictGuesser {
             ],
             'number' => [
               'type' => ['string', 'null'],
-              'description' => "House number in register format ('1 A', '11-13') for addresses; "
-              . 'the number for number types; otherwise null.',
+              'description' => self::NUMBER_DESCRIPTION,
             ],
             'role' => [
               'type' => 'string',
