@@ -516,6 +516,10 @@ msgid "Next image"
 msgstr "Seuraava kuva"
 
 msgctxt "Image viewer"
+msgid "Image @current of @total"
+msgstr "Kuva @current / @total"
+
+msgctxt "Image viewer"
 msgid "Zoom out"
 msgstr "Loitonna"
 

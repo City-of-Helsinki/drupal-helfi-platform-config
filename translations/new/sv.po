@@ -60,6 +60,10 @@ msgid "Next image"
 msgstr "Nästa bild"
 
 msgctxt "Image viewer"
+msgid "Image @current of @total"
+msgstr "Bild @current av @total"
+
+msgctxt "Image viewer"
 msgid "Zoom out"
 msgstr "Zooma ut"
 
