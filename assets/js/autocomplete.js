@@ -231,6 +231,18 @@ const getTranslation = (fullName) => {
     // Hide location error input when changing input
     element.addEventListener('change', removeLocationError);
 
+    // Close the suggestions and cancel a pending search when the form is
+    // submitted, so they don't cover validation errors shown on the page.
+    element.form?.addEventListener('submit', () => {
+      window.clearTimeout(autocompleteInstance.searchTimeOutId);
+      autocompleteInstance.searchTimeOutId = null;
+      abortController.abort();
+      // An aborted search never returns results, so the library doesn't
+      // remove the loading class and the spinner would stay visible.
+      element.classList.remove('loading');
+      autocompleteInstance.close();
+    });
+
     // Focus input if there is a validation error on page load.
     if (element.classList.contains('error')) {
       element.focus();
