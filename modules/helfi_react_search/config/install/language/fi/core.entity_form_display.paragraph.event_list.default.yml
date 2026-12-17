@@ -3,8 +3,8 @@ third_party_settings:
     group_search_restrictions:
       label: 'Haun rajaukset'
       format_settings:
-        description: 'Rajaa listalla näytettäviä sisältöjä. Käyttäjät eivät voi muuttaa näitä rajauksia.'
+        description: 'Valitse rajaukset, joiden perusteella sisällöt tuodaan.'
     group_search_filters:
       label: 'Haun suodattimet käyttäjille'
       format_settings:
-        description: 'Valitse, mitkä suodattimet näytetään käyttäjille sivulla.'
+        description: 'Valitse, mitkä suodattimet näytetään käyttäjälle sivulla.'

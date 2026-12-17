@@ -10,7 +10,7 @@ field_name: field_event_list_keywords
 entity_type: paragraph
 bundle: event_list
 label: Keywords
-description: 'Filter content by keywords.'
+description: ''
 required: false
 translatable: false
 default_value: {  }

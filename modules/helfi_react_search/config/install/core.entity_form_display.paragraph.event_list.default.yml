@@ -35,13 +35,13 @@ third_party_settings:
   field_group:
     group_search_restrictions:
       children:
+        - field_event_list_only_super
         - field_event_list_free_text
         - field_event_list_category_event
         - field_event_list_category_hobby
         - field_event_list_keywords
         - field_event_list_place
         - field_event_list_audience
-        - field_event_list_only_super
       label: 'Search restrictions'
       region: content
       parent_name: ''
@@ -51,8 +51,8 @@ third_party_settings:
         classes: ''
         show_empty_fields: false
         id: ''
-        open: false
-        description: 'Restrict the content shown in the list. Users cannot change these restrictions.'
+        open: true
+        description: 'Select the filters based on which the content will be imported.'
         required_fields: false
     group_search_filters:
       children:
@@ -73,7 +73,7 @@ third_party_settings:
         classes: ''
         show_empty_fields: false
         id: ''
-        open: false
+        open: true
         description: 'Select which filters are shown to users.'
         required_fields: false
 id: paragraph.event_list.default
@@ -97,7 +97,7 @@ content:
     third_party_settings: {  }
   field_event_list_audience:
     type: linked_events_select2
-    weight: 12
+    weight: 19
     region: content
     settings:
       width: 100%
@@ -107,14 +107,14 @@ content:
     third_party_settings: {  }
   field_event_list_category_event:
     type: select2
-    weight: 8
+    weight: 15
     region: content
     settings:
       width: 100%
     third_party_settings: {  }
   field_event_list_category_hobby:
     type: select2
-    weight: 9
+    weight: 16
     region: content
     settings:
       width: 100%
@@ -129,7 +129,7 @@ content:
     third_party_settings: {  }
   field_event_list_free_text:
     type: string_textfield
-    weight: 7
+    weight: 14
     region: content
     settings:
       size: 60
@@ -137,7 +137,7 @@ content:
     third_party_settings: {  }
   field_event_list_keywords:
     type: linked_events_select2
-    weight: 10
+    weight: 17
     region: content
     settings:
       width: 100%
@@ -168,7 +168,7 @@ content:
     third_party_settings: {  }
   field_event_list_place:
     type: linked_events_select2
-    weight: 11
+    weight: 18
     region: content
     settings:
       width: 100%

@@ -7,6 +7,7 @@ namespace Drupal\Test\helfi_react_search\Kernel\Controller;
 use Drupal\Core\Entity\Element\EntityAutocomplete;
 use Drupal\Core\Form\FormState;
 use Drupal\Core\Url;
+use Drupal\helfi_react_search\Plugin\Field\FieldWidget\LinkedEventsSelect2Widget;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\helfi_api_base\Traits\ApiTestTrait;
 use Drupal\Tests\user\Traits\UserCreationTrait;
@@ -117,6 +118,13 @@ final class AutocompleteControllerTest extends KernelTestBase {
         ],
       ],
     ], json_decode((string) $response->getContent(), associative: TRUE));
+
+    // The keyword data is cached so the widget accepts the selected
+    // yso-code when the form is submitted.
+    $this->assertSame(
+      '{"id":"test-id","name":{"fi":"Testi","en":"Test"}}',
+      LinkedEventsSelect2Widget::getKeywordJson('test-id'),
+    );
   }
 
   /**
