@@ -18,7 +18,7 @@ use Drupal\media\MediaInterface;
 use Drupal\paragraphs\ParagraphInterface;
 
 /**
- * Adds the image viewer to image paragraphs.
+ * Adds the image viewer to image and image gallery paragraphs.
  */
 final class ImageViewerHooks {
 
@@ -32,6 +32,14 @@ final class ImageViewerHooks {
   private const array ENABLED_ENVIRONMENTS = [
     EnvironmentEnum::Local,
     EnvironmentEnum::Test,
+  ];
+
+  /**
+   * Media image fields of the paragraph bundles with the image viewer.
+   */
+  private const array IMAGE_FIELDS = [
+    'image' => 'field_image',
+    'image_gallery_item' => 'field_gallery_image',
   ];
 
   public function __construct(
@@ -74,12 +82,13 @@ final class ImageViewerHooks {
   public function preprocessParagraph(array &$variables): void {
     $paragraph = $variables['paragraph'] ?? NULL;
 
-    if (
-      !$paragraph instanceof ParagraphInterface ||
-      $paragraph->bundle() !== 'image' ||
-      !$paragraph->hasField('field_image') ||
-      !$this->isEnabled()
-    ) {
+    if (!$paragraph instanceof ParagraphInterface) {
+      return;
+    }
+
+    $field = self::IMAGE_FIELDS[$paragraph->bundle()] ?? NULL;
+
+    if (!$field || !$paragraph->hasField($field) || !$this->isEnabled()) {
       return;
     }
 
@@ -90,7 +99,7 @@ final class ImageViewerHooks {
     }
 
     $imageViewer = $this->buildImageViewer(
-      $paragraph->get('field_image')->entity,
+      $paragraph->get($field)->entity,
       $style,
       $variables['language']->getId(),
     );

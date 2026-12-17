@@ -77,12 +77,17 @@ class ImageViewerHooksTest extends UnitTestCase {
   }
 
   /**
-   * Build the template variables of an image paragraph.
+   * Build the template variables of a paragraph with a media image.
+   *
+   * @param string $bundle
+   *   The paragraph bundle.
+   * @param string $field
+   *   The media image field of the paragraph.
    *
    * @return array<string, mixed>
    *   The template variables.
    */
-  private function createVariables(): array {
+  private function createVariables(string $bundle = 'image', string $field = 'field_image'): array {
     $file = $this->createMock(FileInterface::class);
     $file->method('getFileUri')->willReturn('public://image.jpg');
 
@@ -103,9 +108,9 @@ class ImageViewerHooksTest extends UnitTestCase {
     $reference->method('__get')->with('entity')->willReturn($media);
 
     $paragraph = $this->createMock(ParagraphInterface::class);
-    $paragraph->method('bundle')->willReturn('image');
-    $paragraph->method('hasField')->with('field_image')->willReturn(TRUE);
-    $paragraph->method('get')->with('field_image')->willReturn($reference);
+    $paragraph->method('bundle')->willReturn($bundle);
+    $paragraph->method('hasField')->with($field)->willReturn(TRUE);
+    $paragraph->method('get')->with($field)->willReturn($reference);
 
     $language = $this->createMock(LanguageInterface::class);
     $language->method('getId')->willReturn('fi');
@@ -114,10 +119,11 @@ class ImageViewerHooksTest extends UnitTestCase {
   }
 
   /**
-   * The image viewer is added to the image paragraph.
+   * The image viewer is added to image and image gallery item paragraphs.
    */
-  public function testImageViewerIsAdded(): void {
-    $variables = $this->createVariables();
+  #[DataProvider('bundleProvider')]
+  public function testImageViewerIsAdded(string $bundle, string $field): void {
+    $variables = $this->createVariables($bundle, $field);
     $this->createHooks()->preprocessParagraph($variables);
 
     $this->assertSame([
@@ -127,6 +133,29 @@ class ImageViewerHooksTest extends UnitTestCase {
       'alt' => 'Alt text',
     ], $variables['image_viewer'], 'Image viewer data matches the image.');
     $this->assertContains('helfi_platform_config/image_viewer', $variables['#attached']['library'], 'Image viewer library is attached.');
+  }
+
+  /**
+   * Data provider for the paragraph bundles with the image viewer.
+   *
+   * @return array<string, array{0: string, 1: string}>
+   *   The paragraph bundle and its media image field.
+   */
+  public static function bundleProvider(): array {
+    return [
+      'image' => ['image', 'field_image'],
+      'image gallery item' => ['image_gallery_item', 'field_gallery_image'],
+    ];
+  }
+
+  /**
+   * The image viewer is not added to other paragraphs.
+   */
+  public function testImageViewerIsNotAddedToOtherParagraphs(): void {
+    $variables = $this->createVariables('text', 'field_image');
+    $this->createHooks()->preprocessParagraph($variables);
+
+    $this->assertArrayNotHasKey('image_viewer', $variables, 'Image viewer is not added.');
   }
 
   /**
