@@ -243,9 +243,34 @@ import Panzoom from '@panzoom/panzoom';
   };
 
   /**
+   * Move the focus from the last button to the first and back.
+   */
+  const trapFocus = (event) => {
+    const buttons = [...dialog.querySelectorAll('button')].filter((button) =>
+      button.checkVisibility({ visibilityProperty: true }),
+    );
+    const first = buttons[0];
+    const last = buttons.at(-1);
+    const active = document.activeElement;
+
+    if (event.shiftKey && (active === first || !buttons.includes(active))) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && active === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  };
+
+  /**
    * Pan the zoomed image with the arrow keys.
    */
   const onKeydown = (event) => {
+    if (event.key === 'Tab') {
+      trapFocus(event);
+      return;
+    }
+
     const direction = PAN_KEYS[event.key];
     if (!direction || !panzoom) return;
 
