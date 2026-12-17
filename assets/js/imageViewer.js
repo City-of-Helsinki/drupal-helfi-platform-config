@@ -297,6 +297,18 @@ import Panzoom from '@panzoom/panzoom';
   };
 
   /**
+   * Show the previous or next image and announce its position.
+   */
+  const navigate = (step) => {
+    showImage(current + step);
+    announcer.textContent = Drupal.t(
+      'Image @current of @total',
+      { '@current': current + 1, '@total': triggers.length },
+      { context: 'Image viewer' },
+    );
+  };
+
+  /**
    * Hide or show the bars and move focus to the button that reverts it.
    */
   const setControlsHidden = (hidden) => {
