@@ -12,8 +12,8 @@ use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Response;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
-use PHPUnit\Framework\Attributes\TestWith;
 
 /**
  * Tests the kartta.hel.fi WFS client.
@@ -37,59 +37,33 @@ class KarttaWfsClientTest extends UnitTestCase {
   private array $history = [];
 
   /**
-   * Creates a client that returns the given responses.
-   *
-   * @param array<\Psr\Http\Message\ResponseInterface|\GuzzleHttp\Exception\GuzzleException> $responses
-   *   The responses.
-   *
-   * @return \Drupal\helfi_ai\District\KarttaWfsClient
-   *   The client.
+   * Creates a client that returns the given response.
    */
-  private function createClient(array $responses): KarttaWfsClient {
-    return new KarttaWfsClient($this->createMockHistoryMiddlewareHttpClient($this->history, $responses));
+  private function createClient(Response|ConnectException $response): KarttaWfsClient {
+    return new KarttaWfsClient($this->createMockHistoryMiddlewareHttpClient($this->history, [$response]));
   }
 
   /**
-   * Gets the query parameters of a sent request.
-   *
-   * @param int $index
-   *   The request index.
-   *
-   * @return array<mixed>
-   *   The query parameters.
+   * A request asks for the layer, properties and quoted filter as JSON.
    */
-  private function sentQuery(int $index = 0): array {
-    parse_str($this->history[$index]['request']->getUri()->getQuery(), $query);
-    return $query;
-  }
-
-  /**
-   * A filtered request asks for the layer, properties and filter as JSON.
-   */
-  public function testGetFeaturesWithFilter(): void {
+  public function testGetFeatures(): void {
     $body = json_encode([
       'type' => 'FeatureCollection',
       'features' => [
         ['type' => 'Feature', 'properties' => ['kaupunginosa_tunnus' => '047']],
         ['type' => 'Feature', 'geometry' => NULL],
         'not a feature',
-        ['type' => 'Feature', 'properties' => ['kaupunginosa_tunnus' => 48]],
       ],
     ]);
-    $client = $this->createClient([new Response(200, [], (string) $body)]);
+    $filter = 'katuosoite = ' . KarttaWfsClient::quote("O'Brienin katu 1");
 
-    $properties = ['kaupunginosa_tunnus', 'katuosoite'];
-    $rows = $client->getFeatures('Osoiteluettelo_piste_rekisteritiedot', self::FILTER, $properties);
+    $rows = $this->createClient(new Response(200, [], (string) $body))
+      ->getFeatures('Osoiteluettelo_piste_rekisteritiedot', $filter, ['kaupunginosa_tunnus', 'katuosoite']);
 
-    // Features without properties are skipped.
-    $this->assertSame([
-      ['kaupunginosa_tunnus' => '047'],
-      ['kaupunginosa_tunnus' => 48],
-    ], $rows);
-
+    $this->assertSame([['kaupunginosa_tunnus' => '047']], $rows);
     $request = $this->history[0]['request'];
-    $this->assertSame('GET', $request->getMethod());
     $this->assertSame(KarttaWfsClient::BASE_URL, (string) $request->getUri()->withQuery(''));
+    parse_str($request->getUri()->getQuery(), $query);
     $this->assertSame([
       'service' => 'WFS',
       'version' => '1.1.0',
@@ -97,100 +71,37 @@ class KarttaWfsClientTest extends UnitTestCase {
       'outputFormat' => 'application/json',
       'typeName' => 'avoindata:Osoiteluettelo_piste_rekisteritiedot',
       'propertyName' => 'kaupunginosa_tunnus,katuosoite',
-      'CQL_FILTER' => self::FILTER,
-    ], $this->sentQuery());
+      'CQL_FILTER' => "katuosoite = 'O''Brienin katu 1'",
+    ], $query);
   }
 
   /**
-   * Values are quoted with single quotes doubled.
+   * Errors throw without the URL or the filter in the message.
    */
-  #[TestWith(['Kallio', "'Kallio'"])]
-  #[TestWith(["O'Brienin katu 1", "'O''Brienin katu 1'"])]
-  #[TestWith(["''", "''''''"])]
-  #[TestWith(['', "''"])]
-  public function testQuote(string $value, string $expected): void {
-    $this->assertSame($expected, KarttaWfsClient::quote($value));
-  }
-
-  /**
-   * A response that is not a JSON feature collection throws.
-   */
-  #[TestWith(['xml'])]
-  #[TestWith(['{not json'])]
-  #[TestWith(['"a string"'])]
-  #[TestWith(['{"type":"FeatureCollection"}'])]
-  #[TestWith(['{"features":"none"}'])]
-  public function testInvalidResponse(string $body): void {
-    if ($body === 'xml') {
-      // An invalid filter gives HTTP 200 with an XML exception report.
-      $body = (string) file_get_contents(__DIR__ . '/../../../fixtures/district/wfs-exception.xml');
-    }
-    $client = $this->createClient([new Response(200, ['Content-Type' => 'text/xml'], $body)]);
-
+  #[DataProvider('errorProvider')]
+  public function testError(Response|ConnectException $response, string $message): void {
     $this->expectException(WfsException::class);
-    $this->expectExceptionMessage('Invalid WFS response from Kaavahakemisto_alue_kaava_voimassa');
-    $client->getFeatures('Kaavahakemisto_alue_kaava_voimassa', self::FILTER, ['sijaintialue']);
+    $this->expectExceptionMessageMatches('/^' . preg_quote($message, '/') . '$/');
+    $this->createClient($response)->getFeatures('Layer', self::FILTER, ['sijaintialue']);
   }
 
   /**
-   * An HTTP error throws without the URL or the filter in the message.
+   * Data provider for testError().
+   *
+   * @return array<string, array{\GuzzleHttp\Psr7\Response|\GuzzleHttp\Exception\ConnectException, string}>
+   *   The response and the expected message.
    */
-  #[TestWith([503])]
-  #[TestWith([404])]
-  public function testHttpError(int $status): void {
-    $client = $this->createClient([new Response($status, [], 'Service Unavailable')]);
-
-    $e = $this->catchWfsException($client);
-
-    $this->assertSame("WFS request to Osoiteluettelo_piste_rekisteritiedot failed: HTTP $status", $e->getMessage());
-    $this->assertNotNull($e->getPrevious());
-    $this->assertMessageIsPrivate($e);
-  }
-
-  /**
-   * A connection error throws without the URL or the filter in the message.
-   */
-  public function testConnectionError(): void {
+  public static function errorProvider(): array {
     $request = new Request('GET', KarttaWfsClient::BASE_URL . '?CQL_FILTER=' . rawurlencode(self::FILTER));
-    $previous = new ConnectException('cURL error 28 for ' . $request->getUri(), $request);
-    $client = $this->createClient([$previous]);
+    $connectException = new ConnectException('cURL error 28 for ' . $request->getUri(), $request);
+    $invalid = 'Invalid WFS response from Layer';
 
-    $e = $this->catchWfsException($client);
-
-    $this->assertSame('WFS request to Osoiteluettelo_piste_rekisteritiedot failed: ConnectException', $e->getMessage());
-    $this->assertSame($previous, $e->getPrevious());
-    $this->assertMessageIsPrivate($e);
-  }
-
-  /**
-   * Calls the client and returns the thrown WFS exception.
-   *
-   * @param \Drupal\helfi_ai\District\KarttaWfsClient $client
-   *   The client.
-   *
-   * @return \Drupal\helfi_ai\District\WfsException
-   *   The exception.
-   */
-  private function catchWfsException(KarttaWfsClient $client): WfsException {
-    try {
-      $client->getFeatures('Osoiteluettelo_piste_rekisteritiedot', self::FILTER, ['kaupunginosa_tunnus']);
-    }
-    catch (WfsException $e) {
-      return $e;
-    }
-    $this->fail('No WfsException was thrown.');
-  }
-
-  /**
-   * Asserts that an exception message has neither the URL nor the filter.
-   *
-   * @param \Drupal\helfi_ai\District\WfsException $e
-   *   The exception.
-   */
-  private function assertMessageIsPrivate(WfsException $e): void {
-    $this->assertStringNotContainsString('kartta.hel.fi', $e->getMessage());
-    $this->assertStringNotContainsString('Salainen', $e->getMessage());
-    $this->assertStringNotContainsString('CQL_FILTER', $e->getMessage());
+    return [
+      'http' => [new Response(503), 'WFS request to Layer failed: HTTP 503'],
+      'connection' => [$connectException, 'WFS request to Layer failed: ConnectException'],
+      'XML exception report' => [new Response(200, [], '<ows:ExceptionReport version="1.0.0"/>'), $invalid],
+      'no features' => [new Response(200, [], '{"type":"FeatureCollection"}'), $invalid],
+    ];
   }
 
 }

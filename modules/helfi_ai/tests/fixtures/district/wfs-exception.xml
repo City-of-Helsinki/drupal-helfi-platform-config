@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<ows:ExceptionReport xmlns:ows="http://www.opengis.net/ows" version="1.0.0">
-  <ows:Exception exceptionCode="InvalidParameterValue" locator="CQL_FILTER">
-    <ows:ExceptionText>Could not parse CQL filter list.</ows:ExceptionText>
-  </ows:Exception>
-</ows:ExceptionReport>

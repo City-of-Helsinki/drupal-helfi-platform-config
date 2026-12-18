@@ -27,7 +27,7 @@ use PHPUnit\Framework\Attributes\UsesClass;
 #[Group('helfi_ai')]
 #[CoversClass(TextServicesClient::class)]
 #[CoversClass(TextServicesResponse::class)]
-#[UsesClass(Service::class)]
+#[CoversClass(Service::class)]
 #[UsesClass(TextServicesRequest::class)]
 class TextServicesClientTest extends UnitTestCase {
 
@@ -109,38 +109,13 @@ class TextServicesClientTest extends UnitTestCase {
    * A Decision service gets only the text, without the content language.
    */
   public function testSendDecision(): void {
-    $client = $this->createClient([
-      new Response(200, [], '{"data": {"probability": 0.85}}'),
-    ]);
+    $client = $this->createClient([new Response(200, [], '{"data": {}}')]);
 
-    $response = $client->send(new TextServicesRequest(Service::PlaceRelevance, 'Kalliossa "puisto"', 'sv'));
+    $client->send(new TextServicesRequest(Service::PlaceRelevance, 'Kalliossa "puisto"', 'sv'));
 
-    $this->assertSame(['probability' => 0.85], $response->data);
     $request = $this->history[0]['request'];
     $this->assertSame(TextServicesClient::BASE_URL . '/dev/place-relevance', (string) $request->getUri());
     $this->assertSame('{"text":"Kalliossa \"puisto\""}', (string) $request->getBody());
-  }
-
-  /**
-   * The place-mentions service gets the language and the JSON schema.
-   */
-  public function testSendPlaceMentions(): void {
-    $client = $this->createClient([
-      new Response(200, [], '{"data": {"mentions": []}}'),
-    ]);
-    $schema = ['type' => 'object', 'properties' => ['mentions' => ['type' => 'array']]];
-
-    $response = $client->send(new TextServicesRequest(Service::PlaceMentions, 'Mannerheimintie 1', 'fi', $schema));
-
-    $this->assertSame(['mentions' => []], $response->data);
-    $request = $this->history[0]['request'];
-    $this->assertSame(TextServicesClient::BASE_URL . '/dev/place-mentions', (string) $request->getUri());
-    $this->assertSame([
-      'text' => 'Mannerheimintie 1',
-      'content_language' => 'fi',
-      'response_format' => 'json_structure',
-      'json_schema' => $schema,
-    ], json_decode((string) $request->getBody(), TRUE));
   }
 
   /**

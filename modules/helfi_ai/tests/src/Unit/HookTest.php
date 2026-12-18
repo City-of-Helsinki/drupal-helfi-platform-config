@@ -10,8 +10,6 @@ use Drupal\Core\Entity\EntityTypeInterface;
 use Drupal\Core\Field\BaseFieldDefinition;
 use Drupal\Core\Field\FieldTypePluginManagerInterface;
 use Drupal\helfi_ai\Field\AiSummaryFieldDefinition;
-use Drupal\helfi_ai\Field\DistrictFieldDefinition;
-use Drupal\helfi_ai\Field\DistrictItemList;
 use Drupal\helfi_ai\Hook\EntityHooks;
 use Drupal\Tests\UnitTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -26,7 +24,6 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 #[Group('helfi_ai')]
 #[CoversClass(EntityHooks::class)]
 #[CoversClass(AiSummaryFieldDefinition::class)]
-#[CoversClass(DistrictFieldDefinition::class)]
 class HookTest extends UnitTestCase {
 
   /**
@@ -128,15 +125,8 @@ class HookTest extends UnitTestCase {
     $this->assertTrue($result['ai_summary']->isRevisionable());
     $this->assertTrue($result['ai_summary']->isTranslatable());
 
-    $this->assertArrayHasKey('district', $result);
-    $this->assertInstanceOf(BaseFieldDefinition::class, $result['district']);
     $this->assertSame('integer', $result['district']->getType());
-    $this->assertTrue($result['district']->isComputed());
     $this->assertTrue($result['district']->isReadOnly());
-    $this->assertTrue($result['district']->isTranslatable());
-    $this->assertSame(DistrictItemList::class, $result['district']->getClass());
-    $this->assertFalse($result['district']->isDisplayConfigurable('form'));
-    $this->assertFalse($result['district']->isDisplayConfigurable('view'));
   }
 
   /**

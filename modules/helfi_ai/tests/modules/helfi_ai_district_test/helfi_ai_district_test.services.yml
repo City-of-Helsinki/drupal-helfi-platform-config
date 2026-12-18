@@ -1,5 +1,0 @@
-services:
-  Drupal\helfi_ai_district_test\EventSubscriber\DistrictGuessInputSubscriber:
-    arguments: ['@state', '@current_user']
-    tags:
-      - { name: event_subscriber }
