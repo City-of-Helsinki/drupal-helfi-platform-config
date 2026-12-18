@@ -1643,3 +1643,12 @@ function helfi_platform_config_update_11026(): void {
   }
   $field_manager->clearCachedFieldDefinitions();
 }
+
+/**
+ * UHF-13751: Install inline_form_errors module.
+ */
+function helfi_platform_config_update_11027(): void {
+  if (!\Drupal::moduleHandler()->moduleExists('inline_form_errors')) {
+    \Drupal::service('module_installer')->install(['inline_form_errors']);
+  }
+}
