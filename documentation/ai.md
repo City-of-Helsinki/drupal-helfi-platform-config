@@ -14,8 +14,6 @@ Helfi Text Services is the city's own text processing API. Its prompts, models a
 | Place relevance (Decision service) | `dev/place-relevance` | District guess |
 | Place mentions | `dev/place-mentions` | District guess |
 
-Every request sends the content's language as `content_language`, so the response is in the same language as the content. Decision services (`Service::isDecision()`) reject that field, so it is left out for them.
-
 Structured results are requested with `response_format: json_structure` and a JSON schema; the API returns the validated object in `data` (`TextServicesResponse::$data`), and plain text in `text`.
 
 The AI summary and the tone check are streamed. For the summary, the widget's AJAX callback returns the page text, and the browser streams the summary from `/helfi-ai/summary` into the summary editor, showing each item as soon as it is complete. For the tone check, the CKEditor plugin streams the rewrite from `/helfi-ai/tone-check` into the dialog's Suggested tab, and shows the comparison and Replace once it is complete.
