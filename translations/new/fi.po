@@ -500,6 +500,26 @@ msgid "Enlarged image"
 msgstr "Suurennettu kuva"
 
 msgctxt "Image viewer"
+msgid "Hide controls"
+msgstr "Piilota ohjaimet"
+
+msgctxt "Image viewer"
+msgid "Show controls"
+msgstr "Näytä ohjaimet"
+
+msgctxt "Image viewer"
+msgid "Previous image"
+msgstr "Edellinen kuva"
+
+msgctxt "Image viewer"
+msgid "Next image"
+msgstr "Seuraava kuva"
+
+msgctxt "Image viewer"
+msgid "Image @current of @total"
+msgstr "Kuva @current, kuvia yhteensä @total"
+
+msgctxt "Image viewer"
 msgid "Zoom out"
 msgstr "Loitonna"
 

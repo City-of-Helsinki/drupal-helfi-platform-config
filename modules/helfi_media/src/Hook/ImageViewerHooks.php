@@ -6,6 +6,7 @@ namespace Drupal\helfi_media\Hook;
 
 use Drupal\Core\Cache\Cache;
 use Drupal\Core\DependencyInjection\AutowireTrait;
+use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Hook\Attribute\Hook;
 use Drupal\helfi_api_base\Environment\ActiveProjectRoles;
@@ -17,7 +18,7 @@ use Drupal\media\MediaInterface;
 use Drupal\paragraphs\ParagraphInterface;
 
 /**
- * Adds the image viewer to image paragraphs.
+ * Adds the image viewer to image and image gallery paragraphs.
  */
 final class ImageViewerHooks {
 
@@ -31,6 +32,14 @@ final class ImageViewerHooks {
   private const array ENABLED_ENVIRONMENTS = [
     EnvironmentEnum::Local,
     EnvironmentEnum::Test,
+  ];
+
+  /**
+   * Media image fields of the paragraph bundles with the image viewer.
+   */
+  private const array IMAGE_FIELDS = [
+    'image' => 'field_image',
+    'image_gallery_item' => 'field_gallery_image',
   ];
 
   public function __construct(
@@ -73,28 +82,62 @@ final class ImageViewerHooks {
   public function preprocessParagraph(array &$variables): void {
     $paragraph = $variables['paragraph'] ?? NULL;
 
-    if (
-      !$paragraph instanceof ParagraphInterface ||
-      $paragraph->bundle() !== 'image' ||
-      !$paragraph->hasField('field_image') ||
-      !$this->isEnabled()
-    ) {
+    if (!$paragraph instanceof ParagraphInterface) {
       return;
     }
 
-    $media = $paragraph->get('field_image')->entity;
+    $field = self::IMAGE_FIELDS[$paragraph->bundle()] ?? NULL;
+
+    if (!$field || !$paragraph->hasField($field) || !$this->isEnabled()) {
+      return;
+    }
+
     $style = $this->entityTypeManager->getStorage('image_style')->load('orig_3840w_3840h');
 
+    if (!$style instanceof ImageStyleInterface) {
+      return;
+    }
+
+    $imageViewer = $this->buildImageViewer(
+      $paragraph->get($field)->entity,
+      $style,
+      $variables['language']->getId(),
+    );
+
+    if (!$imageViewer) {
+      return;
+    }
+
+    $variables['image_viewer'] = $imageViewer;
+    $variables['#attached']['library'][] = 'helfi_platform_config/image_viewer';
+    $variables['#cache']['tags'] = Cache::mergeTags(
+      $variables['#cache']['tags'] ?? [],
+      $style->getCacheTags()
+    );
+  }
+
+  /**
+   * Builds the image viewer data for a media image.
+   *
+   * @param \Drupal\Core\Entity\EntityInterface|null $media
+   *   The referenced media entity.
+   * @param \Drupal\image\ImageStyleInterface $style
+   *   The image style of the large image.
+   * @param string $langcode
+   *   The language code of the page.
+   *
+   * @return array<string, mixed>|null
+   *   The image viewer data or NULL if the media has no image.
+   */
+  private function buildImageViewer(?EntityInterface $media, ImageStyleInterface $style, string $langcode): ?array {
     if (
       !$media instanceof MediaInterface ||
-      !$style instanceof ImageStyleInterface ||
       !$media->hasField('field_media_image') ||
       $media->get('field_media_image')->isEmpty()
     ) {
-      return;
+      return NULL;
     }
 
-    $langcode = $variables['language']->getId();
     if ($media->hasTranslation($langcode)) {
       $media = $media->getTranslation($langcode);
     }
@@ -104,24 +147,19 @@ final class ImageViewerHooks {
     $uri = $item->entity?->getFileUri();
 
     if (!$uri) {
-      return;
+      return NULL;
     }
 
     $values = $item->getValue();
     $dimensions = ['width' => $values['width'] ?? NULL, 'height' => $values['height'] ?? NULL];
     $style->transformDimensions($dimensions, $uri);
 
-    $variables['image_viewer'] = [
+    return [
       'src' => $style->buildUrl($uri),
       'width' => $dimensions['width'],
       'height' => $dimensions['height'],
       'alt' => $values['alt'] ?? '',
     ];
-    $variables['#attached']['library'][] = 'helfi_platform_config/image_viewer';
-    $variables['#cache']['tags'] = Cache::mergeTags(
-      $variables['#cache']['tags'] ?? [],
-      $style->getCacheTags()
-    );
   }
 
 }

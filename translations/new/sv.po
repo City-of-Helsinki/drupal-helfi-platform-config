@@ -44,6 +44,26 @@ msgid "Enlarged image"
 msgstr "Förstorad bild"
 
 msgctxt "Image viewer"
+msgid "Hide controls"
+msgstr "Dölj kontroller"
+
+msgctxt "Image viewer"
+msgid "Show controls"
+msgstr "Visa kontroller"
+
+msgctxt "Image viewer"
+msgid "Previous image"
+msgstr "Föregående bild"
+
+msgctxt "Image viewer"
+msgid "Next image"
+msgstr "Nästa bild"
+
+msgctxt "Image viewer"
+msgid "Image @current of @total"
+msgstr "Bild @current av @total"
+
+msgctxt "Image viewer"
 msgid "Zoom out"
 msgstr "Zooma ut"
 

@@ -1,16 +1,21 @@
 import Panzoom from '@panzoom/panzoom';
 
 ((Drupal, once) => {
-  // Smallest zoom level as a multiplier of the image size.
-  const MIN_SCALE = 1;
-  // Largest zoom level as a multiplier of the size that fills the screen.
-  const MAX_SCALE = 4;
+  // Image size multipliers for the zoom levels 1× to 4×.
+  const ZOOM_SCALES = [1, 2, 4, 8];
+  const MIN_SCALE = ZOOM_SCALES[0];
+  const MAX_SCALE = ZOOM_SCALES.at(-1);
+  const MAX_LEVEL = ZOOM_SCALES.length;
   // Pixels the view moves per arrow key press.
   const PAN_STEP = 50;
   // Trackpad pinch zoom speed, higher values zoom faster.
   const PINCH_SPEED = 0.014;
+  // Milliseconds without trackpad pinch events that end the pinch.
+  const PINCH_END_DELAY = 150;
+  // Touch pinch zoom speed, higher values zoom faster.
+  const PINCH_EXPONENT = 0.7;
   // Mouse wheel zoom speed, higher values zoom faster.
-  const WHEEL_STEP = 0.05;
+  const WHEEL_STEP = 0.08;
   // Pinch and wheel zoom can stop slightly off the 1×, 2×, 3× or 4× levels.
   // Treat values within this distance of those levels as equal to them.
   // For example, 0.01 means 3.0009× is treated as 3× when handling zoom buttons
@@ -20,6 +25,12 @@ import Panzoom from '@panzoom/panzoom';
   const OVERSCROLL_RESISTANCE = 0.55;
   // Pointer movement in pixels that still counts as a click.
   const CLICK_TOLERANCE = 5;
+  // Touch pan speed kept per frame after release, lower values stop sooner.
+  const MOMENTUM_DECAY = 0.95;
+  // Touch pan speed in pixels per millisecond where the momentum stops.
+  const MOMENTUM_MIN_SPEED = 0.02;
+  // Milliseconds of touch pan movement used to measure the release speed.
+  const MOMENTUM_WINDOW = 250;
 
   // Skip zoom and pan animations for users who prefer reduced motion.
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -41,6 +52,14 @@ import Panzoom from '@panzoom/panzoom';
   let level;
   let zoomInButton;
   let zoomOutButton;
+  let hideControlsButton;
+  let showControlsButton;
+  let navigation;
+  let counter;
+  let previousButton;
+  let nextButton;
+  let triggers = [];
+  let current = 0;
   let panzoom;
   let opener;
   let status;
@@ -48,7 +67,14 @@ import Panzoom from '@panzoom/panzoom';
   let pointerStart;
   let stage;
   let dragging = false;
-  let maxScale = MAX_SCALE;
+  let zooming = null;
+  let pinched = false;
+  let panSamples = [];
+  let momentumFrame = null;
+  let momentumInterrupted = false;
+  // Touch points on the stage by pointer ID.
+  const touches = new Map();
+  let pinchStart;
 
   /**
    * Show or hide the loading spinner.
@@ -61,13 +87,48 @@ import Panzoom from '@panzoom/panzoom';
   };
 
   /**
+   * Keep the image size at 1× when the screen size changes.
+   */
+  const fixImageSize = () => {
+    const { offsetWidth: width, offsetHeight: height } = image;
+    Object.assign(image.style, {
+      width: `${width}px`,
+      height: `${height}px`,
+      maxWidth: 'none',
+      maxHeight: 'none',
+      inset: '0 auto auto 0',
+    });
+    centerImage();
+  };
+
+  /**
+   * Center the image with a fixed size on the screen.
+   */
+  const centerImage = () => {
+    if (!image.style.width) return;
+
+    const top = (stage.clientHeight - image.offsetHeight) / 2;
+    const left = (stage.clientWidth - image.offsetWidth) / 2;
+    image.style.margin = `${top}px 0 0 ${left}px`;
+  };
+
+  /**
+   * Fit the image to the screen at 1×.
+   */
+  const fitImage = () => {
+    for (const property of ['width', 'height', 'max-width', 'max-height', 'inset', 'margin']) {
+      image.style.removeProperty(property);
+    }
+  };
+
+  /**
    * Hide the spinner when the image is ready.
    */
   const onImageLoad = () => {
     if (!dialog.open) return;
     setLoading(false);
-    image.style.removeProperty('visibility');
-    updateMaxScale();
+    image.style.removeProperty('opacity');
+    fixImageSize();
   };
 
   /**
@@ -84,15 +145,15 @@ import Panzoom from '@panzoom/panzoom';
   const isDisabled = (button) => button.getAttribute('aria-disabled') === 'true';
 
   /**
-   * Convert a zoom level to an image scale.
-   */
-  const toScale = (zoomLevel) =>
-    MIN_SCALE + ((zoomLevel - MIN_SCALE) * (maxScale - MIN_SCALE)) / (MAX_SCALE - MIN_SCALE);
-
-  /**
    * Convert an image scale to a zoom level.
    */
-  const toLevel = (scale) => MIN_SCALE + ((scale - MIN_SCALE) * (MAX_SCALE - MIN_SCALE)) / (maxScale - MIN_SCALE);
+  const toLevel = (scale) => {
+    const index = ZOOM_SCALES.findIndex((value) => value >= scale);
+    if (index < 1) return index ? MAX_LEVEL : 1;
+
+    const from = ZOOM_SCALES[index - 1];
+    return index + (scale - from) / (ZOOM_SCALES[index] - from);
+  };
 
   /**
    * Update the zoom level and button states.
@@ -101,26 +162,82 @@ import Panzoom from '@panzoom/panzoom';
     if (!panzoom) return;
 
     const zoomLevel = toLevel(panzoom.getScale());
-    stage.classList.toggle('image-viewer__stage--zoomed', zoomLevel > MIN_SCALE + SCALE_TOLERANCE);
+    stage.classList.toggle('image-viewer__stage--zoomed', zoomLevel > 1 + SCALE_TOLERANCE);
     level.textContent = `${Math.round(zoomLevel * 10) / 10}×`;
-    zoomOutButton.setAttribute('aria-disabled', String(zoomLevel <= MIN_SCALE + SCALE_TOLERANCE));
-    zoomInButton.setAttribute('aria-disabled', String(zoomLevel >= MAX_SCALE - SCALE_TOLERANCE));
+    zoomOutButton.setAttribute('aria-disabled', String(zoomLevel <= 1 + SCALE_TOLERANCE));
+    zoomInButton.setAttribute('aria-disabled', String(zoomLevel >= MAX_LEVEL - SCALE_TOLERANCE));
   };
 
   /**
-   * Set the largest zoom relative to the size that fills the screen.
+   * Get the distance between the first two touch points.
    */
-  const updateMaxScale = () => {
-    if (!panzoom || !image.complete || !image.offsetWidth) return;
+  const getTouchDistance = () => {
+    const [first, second] = [...touches.values()];
+    return Math.hypot(second.x - first.x, second.y - first.y);
+  };
 
-    const barHeight = dialog.querySelector('.image-viewer__bar--top').offsetHeight;
-    const fillScale = Math.max(
-      stage.clientWidth / image.offsetWidth,
-      (stage.clientHeight - 2 * barHeight) / image.offsetHeight,
+  /**
+   * Zoom towards the point of the image nearest to the given screen point.
+   */
+  const zoomToPoint = (scale, clientX, clientY, event) => {
+    const rect = stage.getBoundingClientRect();
+    const current = panzoom.getScale();
+    const pan = panzoom.getPan();
+    const limit = (value, center, half) => Math.min(Math.max(value, center - half), center + half);
+    const x = limit(
+      clientX - rect.left - stage.clientLeft - image.offsetLeft - image.offsetWidth / 2,
+      pan.x * current,
+      (image.offsetWidth * current) / 2,
     );
-    maxScale = MAX_SCALE * Math.max(MIN_SCALE, fillScale);
-    panzoom.setOptions({ maxScale });
-    updateControls();
+    const y = limit(
+      clientY - rect.top - stage.clientTop - image.offsetTop - image.offsetHeight / 2,
+      pan.y * current,
+      (image.offsetHeight * current) / 2,
+    );
+    panzoom.zoom(scale, { animate: false, focal: { x: x * scale, y: y * scale } }, event);
+  };
+
+  /**
+   * Store a touch point and the zoom at the start of a pinch.
+   */
+  const onTouchStart = (event) => {
+    if (event.pointerType !== 'touch' || !panzoom) return;
+
+    touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (touches.size === 2) {
+      pinched = true;
+      pinchStart = { distance: getTouchDistance(), scale: panzoom.getScale() };
+    }
+  };
+
+  /**
+   * Scale the zoom level by the change in finger distance.
+   */
+  const onTouchMove = (event) => {
+    if (!touches.has(event.pointerId)) return;
+
+    touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (touches.size !== 2 || !pinchStart) return;
+
+    // Zoom the touch pinch here instead of in Panzoom.
+    event.stopPropagation();
+    const distance = getTouchDistance();
+    const scale = Math.min(
+      Math.max(pinchStart.scale * (distance / pinchStart.distance) ** PINCH_EXPONENT, MIN_SCALE),
+      MAX_SCALE,
+    );
+    if (scale === panzoom.getScale()) return;
+
+    const [first, second] = [...touches.values()];
+    zoomToPoint(scale, (first.x + second.x) / 2, (first.y + second.y) / 2, event);
+  };
+
+  /**
+   * Forget a touch point and end the pinch.
+   */
+  const onTouchEnd = (event) => {
+    touches.delete(event.pointerId);
+    pinchStart = null;
   };
 
   /**
@@ -152,7 +269,8 @@ import Panzoom from '@panzoom/panzoom';
    * Render the image with the pan clamped.
    */
   const setTransform = (element, { x, y, scale }) => {
-    const pan = clampPan(x, y, scale, dragging);
+    // Follow the pinch freely.
+    const pan = zooming || pinchStart ? { x, y } : clampPan(x, y, scale, dragging);
     element.style.transform = `scale(${scale}) translate(${pan.x}px, ${pan.y}px)`;
   };
 
@@ -160,7 +278,7 @@ import Panzoom from '@panzoom/panzoom';
    * Store the clamped pan in panzoom.
    */
   const constrainPan = (animate) => {
-    if (!panzoom || dragging) return;
+    if (!panzoom || dragging || zooming) return;
 
     const scale = panzoom.getScale();
     const { x, y } = panzoom.getPan();
@@ -177,14 +295,82 @@ import Panzoom from '@panzoom/panzoom';
   };
 
   /**
+   * Stop the pan momentum.
+   */
+  const stopMomentum = () => {
+    cancelAnimationFrame(momentumFrame);
+    momentumFrame = null;
+  };
+
+  /**
+   * Keep panning with the release speed of a touch pan and slow down.
+   */
+  const startMomentum = () => {
+    const now = performance.now();
+    const samples = panSamples.filter(({ time }) => now - time <= MOMENTUM_WINDOW);
+    if (reducedMotion.matches || samples.length < 2) return false;
+
+    const scale = panzoom.getScale();
+    const start = panzoom.getPan();
+    const limited = clampPan(start.x, start.y, scale);
+    // Let a pan past the edge spring back instead.
+    if (limited.x !== start.x || limited.y !== start.y) return false;
+
+    const first = samples[0];
+    const last = samples.at(-1);
+    const duration = last.time - first.time;
+    if (!duration) return false;
+
+    let speedX = (last.x - first.x) / duration;
+    let speedY = (last.y - first.y) / duration;
+    if (Math.hypot(speedX, speedY) < MOMENTUM_MIN_SPEED) return false;
+
+    let previous = now;
+    const step = (time) => {
+      const elapsed = time - previous;
+      previous = time;
+
+      const { x, y } = panzoom.getPan();
+      const nextX = x + speedX * elapsed;
+      const nextY = y + speedY * elapsed;
+      const next = clampPan(nextX, nextY, panzoom.getScale());
+
+      // Stop at the edges.
+      if (next.x !== nextX) speedX = 0;
+      if (next.y !== nextY) speedY = 0;
+      panzoom.pan(next.x, next.y, { animate: false });
+
+      const decay = MOMENTUM_DECAY ** (elapsed / 16);
+      speedX *= decay;
+      speedY *= decay;
+      momentumFrame = Math.hypot(speedX, speedY) < MOMENTUM_MIN_SPEED ? null : requestAnimationFrame(step);
+    };
+    momentumFrame = requestAnimationFrame(step);
+    return true;
+  };
+
+  /**
    * Spring the image back within the pan limit after a drag.
    */
-  const onDragEnd = () => {
+  const onDragEnd = (event) => {
+    const touch = event.detail.originalEvent?.pointerType === 'touch';
+
     // Wait for the last drag frame to render.
     requestAnimationFrame(() => {
       dragging = false;
-      constrainPan(true);
+      if (!touch || pinched || !startMomentum()) {
+        constrainPan(true);
+      }
     });
+  };
+
+  /**
+   * End the trackpad pinch and keep the image within the pan limit.
+   */
+  const endPinch = () => {
+    clearTimeout(zooming);
+    zooming = null;
+    constrainPan(true);
   };
 
   /**
@@ -192,12 +378,22 @@ import Panzoom from '@panzoom/panzoom';
    */
   const onWheel = (event) => {
     if (!panzoom) return;
+    stopMomentum();
 
     // Zoom trackpad pinches in proportion to the gesture.
     if (event.ctrlKey) {
       event.preventDefault();
-      const scale = panzoom.getScale() * Math.exp(-event.deltaY * PINCH_SPEED);
-      panzoom.zoomToPoint(scale, event, { animate: false }, event);
+      const scale = Math.min(
+        Math.max(panzoom.getScale() * Math.exp(-event.deltaY * PINCH_SPEED), MIN_SCALE),
+        MAX_SCALE,
+      );
+      if (scale === panzoom.getScale()) return;
+
+      clearTimeout(zooming);
+      zooming = setTimeout(endPinch, PINCH_END_DELAY);
+      zoomToPoint(scale, event.clientX, event.clientY, event);
+      // End the pinch at the smallest and largest zoom.
+      if (scale === MIN_SCALE || scale === MAX_SCALE) endPinch();
       return;
     }
 
@@ -208,21 +404,23 @@ import Panzoom from '@panzoom/panzoom';
    * Zoom to a whole zoom level.
    */
   const zoomToLevel = (zoomLevel) => {
-    const target = Math.min(Math.max(zoomLevel, MIN_SCALE), MAX_SCALE);
+    stopMomentum();
+    const target = Math.min(Math.max(zoomLevel, 1), MAX_LEVEL);
     announcer.textContent = Drupal.t('Zoom level @level', { '@level': target }, { context: 'Image viewer' });
 
-    if (target === MIN_SCALE) {
+    if (target === 1) {
       panzoom.reset({ animate: !reducedMotion.matches });
       return;
     }
-    panzoom.zoom(toScale(target), { animate: !reducedMotion.matches });
+    panzoom.zoom(ZOOM_SCALES[target - 1], { animate: !reducedMotion.matches });
   };
 
   /**
    * Center the zoomed image to the clicked point.
    */
   const onStageClick = (event) => {
-    if (!panzoom || !pointerStart) return;
+    // Let a tap that stops the momentum only stop it.
+    if (!panzoom || !pointerStart || momentumInterrupted) return;
 
     const scale = panzoom.getScale();
     const moved = Math.hypot(event.clientX - pointerStart.x, event.clientY - pointerStart.y);
@@ -235,9 +433,34 @@ import Panzoom from '@panzoom/panzoom';
   };
 
   /**
+   * Move the focus from the last button to the first and back.
+   */
+  const trapFocus = (event) => {
+    const buttons = [...dialog.querySelectorAll('button')].filter((button) =>
+      button.checkVisibility({ visibilityProperty: true }),
+    );
+    const first = buttons[0];
+    const last = buttons.at(-1);
+    const active = document.activeElement;
+
+    if (event.shiftKey && (active === first || !buttons.includes(active))) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && active === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  };
+
+  /**
    * Pan the zoomed image with the arrow keys.
    */
   const onKeydown = (event) => {
+    if (event.key === 'Tab') {
+      trapFocus(event);
+      return;
+    }
+
     const direction = PAN_KEYS[event.key];
     if (!direction || !panzoom) return;
 
@@ -245,6 +468,7 @@ import Panzoom from '@panzoom/panzoom';
     if (scale <= MIN_SCALE + SCALE_TOLERANCE) return;
 
     event.preventDefault();
+    stopMomentum();
     panzoom.pan((direction[0] * PAN_STEP) / scale, (direction[1] * PAN_STEP) / scale, {
       animate: !reducedMotion.matches,
       relative: true,
@@ -252,14 +476,77 @@ import Panzoom from '@panzoom/panzoom';
   };
 
   /**
+   * Show the image of a trigger and reset the zoom.
+   */
+  const showImage = (index) => {
+    current = index;
+    const trigger = triggers[current];
+    const { width, height, alt, caption: text, credit } = trigger.dataset;
+
+    image.width = Number(width);
+    image.height = Number(height);
+    image.alt = alt ?? '';
+    image.style.opacity = '0';
+    fitImage();
+    setLoading(true);
+    image.src = trigger.href;
+
+    const parts = [text, credit && `${Drupal.t('Photo', {}, { context: 'Image photographer' })}: ${credit}`].filter(
+      Boolean,
+    );
+    caption.textContent = parts.join(' ');
+    // Hide the info button when there is no caption or photographer.
+    infoButton.hidden = !parts.length;
+    if (!parts.length) {
+      info.hidden = true;
+      infoButton.setAttribute('aria-expanded', 'false');
+    }
+
+    counter.textContent = `${current + 1} / ${triggers.length}`;
+    previousButton.setAttribute('aria-disabled', String(current === 0));
+    nextButton.setAttribute('aria-disabled', String(current === triggers.length - 1));
+
+    announcer.textContent = '';
+    stopMomentum();
+    panzoom.reset({ animate: false });
+    updateControls();
+  };
+
+  /**
+   * Show the previous or next image and announce its position.
+   */
+  const navigate = (step) => {
+    showImage(current + step);
+    announcer.textContent = Drupal.t(
+      'Image @current of @total',
+      { '@current': current + 1, '@total': triggers.length },
+      { context: 'Image viewer' },
+    );
+  };
+
+  /**
+   * Hide or show the bars and move focus to the button that reverts it.
+   */
+  const setControlsHidden = (hidden) => {
+    dialog.classList.toggle('image-viewer__dialog--controls-hidden', hidden);
+    (hidden ? showControlsButton : hideControlsButton).focus();
+  };
+
+  /**
    * Clean up the image viewer and return focus.
    */
   const onClose = () => {
+    stopMomentum();
+    clearTimeout(zooming);
+    zooming = null;
     panzoom?.reset({ animate: false });
     panzoom?.destroy();
     panzoom = null;
     dragging = false;
+    touches.clear();
+    pinchStart = null;
     image.removeAttribute('src');
+    fitImage();
     setLoading(false);
     document.documentElement.style.removeProperty('overflow');
     opener?.focus();
@@ -274,22 +561,13 @@ import Panzoom from '@panzoom/panzoom';
     dialog.tabIndex = -1;
     dialog.setAttribute('aria-label', Drupal.t('Enlarged image', {}, { context: 'Image viewer' }));
     dialog.innerHTML = `
-      <div class="image-viewer__bar image-viewer__bar--top">
-        <button type="button" class="image-viewer__button image-viewer__button--zoom-out">
-          <span class="visually-hidden">${Drupal.t('Zoom out', {}, { context: 'Image viewer' })}</span>
-        </button>
-        <span class="image-viewer__level"></span>
-        <button type="button" class="image-viewer__button image-viewer__button--zoom-in">
-          <span class="visually-hidden">${Drupal.t('Zoom in', {}, { context: 'Image viewer' })}</span>
-        </button>
-        <button type="button" class="image-viewer__button image-viewer__button--close">
-          <span class="image-viewer__button-label">${Drupal.t('Close', {}, { context: 'Image viewer' })}</span>
-        </button>
-      </div>
       <div class="image-viewer__stage">
-        <img class="image-viewer__image" alt="">
+        <img class="image-viewer__image" alt="" tabindex="-1">
         <div class="image-viewer__status" role="status"></div>
       </div>
+      <button type="button" class="image-viewer__button image-viewer__button--close">
+        <span class="image-viewer__button-label">${Drupal.t('Close', {}, { context: 'Image viewer' })}</span>
+      </button>
       <div class="visually-hidden" role="status"></div>
       <div class="image-viewer__info" id="image-viewer-info" hidden>
         <p class="image-viewer__caption"></p>
@@ -298,7 +576,31 @@ import Panzoom from '@panzoom/panzoom';
         <button type="button" class="image-viewer__button image-viewer__button--info" aria-expanded="false" aria-controls="image-viewer-info">
           <span class="visually-hidden">${Drupal.t('Image information', {}, { context: 'Image viewer' })}</span>
         </button>
+        <div class="image-viewer__navigation">
+          <button type="button" class="image-viewer__button image-viewer__button--previous">
+            <span class="visually-hidden">${Drupal.t('Previous image', {}, { context: 'Image viewer' })}</span>
+          </button>
+          <span class="image-viewer__counter"></span>
+          <button type="button" class="image-viewer__button image-viewer__button--next">
+            <span class="visually-hidden">${Drupal.t('Next image', {}, { context: 'Image viewer' })}</span>
+          </button>
+        </div>
       </div>
+      <div class="image-viewer__bar image-viewer__bar--top">
+        <button type="button" class="image-viewer__button image-viewer__button--hide-controls">
+          <span class="image-viewer__button-label">${Drupal.t('Hide controls', {}, { context: 'Image viewer' })}</span>
+        </button>
+        <button type="button" class="image-viewer__button image-viewer__button--zoom-out">
+          <span class="visually-hidden">${Drupal.t('Zoom out', {}, { context: 'Image viewer' })}</span>
+        </button>
+        <span class="image-viewer__level"></span>
+        <button type="button" class="image-viewer__button image-viewer__button--zoom-in">
+          <span class="visually-hidden">${Drupal.t('Zoom in', {}, { context: 'Image viewer' })}</span>
+        </button>
+      </div>
+      <button type="button" class="image-viewer__button image-viewer__button--show-controls">
+        <span class="image-viewer__button-label">${Drupal.t('Show controls', {}, { context: 'Image viewer' })}</span>
+      </button>
     `;
 
     stage = dialog.querySelector('.image-viewer__stage');
@@ -312,6 +614,12 @@ import Panzoom from '@panzoom/panzoom';
     level = dialog.querySelector('.image-viewer__level');
     zoomInButton = dialog.querySelector('.image-viewer__button--zoom-in');
     zoomOutButton = dialog.querySelector('.image-viewer__button--zoom-out');
+    hideControlsButton = dialog.querySelector('.image-viewer__button--hide-controls');
+    showControlsButton = dialog.querySelector('.image-viewer__button--show-controls');
+    navigation = dialog.querySelector('.image-viewer__navigation');
+    counter = dialog.querySelector('.image-viewer__counter');
+    previousButton = dialog.querySelector('.image-viewer__button--previous');
+    nextButton = dialog.querySelector('.image-viewer__button--next');
 
     zoomInButton.addEventListener('click', () => {
       if (isDisabled(zoomInButton)) return;
@@ -329,21 +637,46 @@ import Panzoom from '@panzoom/panzoom';
       info.hidden = !expanded;
     });
 
+    previousButton.addEventListener('click', () => {
+      if (isDisabled(previousButton)) return;
+      navigate(-1);
+    });
+
+    nextButton.addEventListener('click', () => {
+      if (isDisabled(nextButton)) return;
+      navigate(1);
+    });
+
+    hideControlsButton.addEventListener('click', () => setControlsHidden(true));
+    showControlsButton.addEventListener('click', () => setControlsHidden(false));
     dialog.querySelector('.image-viewer__button--close').addEventListener('click', () => dialog.close());
     stage.addEventListener('wheel', onWheel, { passive: false });
     stage.addEventListener('pointerdown', (event) => {
       pointerStart = { x: event.clientX, y: event.clientY };
     });
+    stage.addEventListener('pointerdown', onTouchStart);
+    stage.addEventListener('pointermove', onTouchMove);
+    stage.addEventListener('pointerup', onTouchEnd);
+    stage.addEventListener('pointercancel', onTouchEnd);
     stage.addEventListener('click', onStageClick);
     image.addEventListener('panzoomchange', updateControls);
     // Animate only corrections that follow a button or key press.
     image.addEventListener('panzoomchange', (event) => constrainPan(!event.detail.originalEvent));
     image.addEventListener('panzoomstart', () => {
       dragging = true;
+      momentumInterrupted = momentumFrame !== null;
+      stopMomentum();
+      panSamples = [];
+      if (touches.size <= 1) pinched = false;
+    });
+    image.addEventListener('panzoomchange', ({ detail }) => {
+      if (!dragging) return;
+      panSamples.push({ x: detail.x, y: detail.y, time: performance.now() });
+      panSamples = panSamples.slice(-10);
     });
     image.addEventListener('panzoomend', onDragEnd);
     window.addEventListener('resize', () => {
-      updateMaxScale();
+      centerImage();
       constrainPan(false);
     });
     image.addEventListener('load', onImageLoad);
@@ -355,45 +688,34 @@ import Panzoom from '@panzoom/panzoom';
   };
 
   /**
-   * Open the image viewer for a trigger.
+   * Open the image viewer at a trigger of a list of triggers.
    */
-  const open = (trigger) => {
+  const open = (list, index) => {
     if (!dialog) createDialog();
 
-    opener = trigger;
-    const { width, height, alt, caption: text, credit } = trigger.dataset;
-
-    image.width = Number(width);
-    image.height = Number(height);
-    image.alt = alt ?? '';
-    image.style.visibility = 'hidden';
-    setLoading(true);
-    image.src = trigger.href;
-
-    const parts = [text, credit && `${Drupal.t('Photo', {}, { context: 'Image photographer' })}: ${credit}`].filter(
-      Boolean,
-    );
-    caption.textContent = parts.join(' ');
-    // Hide the info button when there is no caption or photographer.
-    bottomBar.hidden = !parts.length;
+    triggers = list;
+    opener = triggers[index];
+    // Hide the bottom bar when there is no caption, photographer or navigation.
+    bottomBar.hidden = triggers.length < 2 && triggers.every(({ dataset }) => !dataset.caption && !dataset.credit);
+    navigation.hidden = triggers.length < 2;
     info.hidden = true;
     infoButton.setAttribute('aria-expanded', 'false');
-    announcer.textContent = '';
+    dialog.classList.remove('image-viewer__dialog--controls-hidden');
 
     document.documentElement.style.overflow = 'hidden';
     dialog.showModal();
-    dialog.focus();
 
-    maxScale = MAX_SCALE;
     panzoom = Panzoom(image, {
       canvas: true,
       cursor: '',
-      maxScale,
+      maxScale: MAX_SCALE,
       minScale: MIN_SCALE,
       panOnlyWhenZoomed: true,
       setTransform,
     });
-    updateControls();
+    showImage(index);
+    // Focus the image when it has a text alternative.
+    (image.alt ? image : dialog).focus();
   };
 
   Drupal.behaviors.imageViewer = {
@@ -401,7 +723,10 @@ import Panzoom from '@panzoom/panzoom';
       once('image-viewer', '.image-viewer__trigger', context).forEach((trigger) => {
         trigger.addEventListener('click', (event) => {
           event.preventDefault();
-          open(trigger);
+          // Browse the images of the same gallery.
+          const gallery = trigger.closest('.image-gallery');
+          const list = gallery ? [...gallery.querySelectorAll('.image-viewer__trigger')] : [trigger];
+          open(list, list.indexOf(trigger));
         });
       });
     },
