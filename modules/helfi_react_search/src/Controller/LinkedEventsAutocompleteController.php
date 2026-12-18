@@ -8,6 +8,8 @@ use Drupal\Component\Utility\Crypt;
 use Drupal\Core\Controller\ControllerBase;
 use Drupal\Core\DependencyInjection\AutowireTrait;
 use Drupal\Core\Site\Settings;
+use Drupal\helfi_react_search\DTO\LinkedEventsItem;
+use Drupal\helfi_react_search\Plugin\Field\FieldWidget\LinkedEventsSelect2Widget;
 use GuzzleHttp\ClientInterface;
 use GuzzleHttp\Exception\GuzzleException;
 use Symfony\Component\HttpFoundation\Exception\BadRequestException;
@@ -72,10 +74,19 @@ final class LinkedEventsAutocompleteController extends ControllerBase {
         flags: JSON_THROW_ON_ERROR,
       );
 
-      $results = array_map(fn (object $item) => [
-        'id' => $item->id,
-        'text' => $item->name?->{$langcode} ?: $item->name?->en ?: 'Unknown',
-      ], $response->data ?? []);
+      $results = array_map(function (object $item) use ($langcode): array {
+        $keyword = new LinkedEventsItem($item->id, (array) $item->name);
+
+        // Select2 uses the yso-code as the option id. Cache the full keyword
+        // data so the widget can validate and store the selected keyword.
+        // @see \Drupal\helfi_react_search\Plugin\Field\FieldWidget\LinkedEventsSelect2Widget::getValidSelectedOptions()
+        LinkedEventsSelect2Widget::cacheKeywordJson(json_encode($keyword, JSON_THROW_ON_ERROR));
+
+        return [
+          'id' => $keyword->id,
+          'text' => ($keyword->name[$langcode] ?? '') ?: ($keyword->name['en'] ?? '') ?: 'Unknown',
+        ];
+      }, $response->data ?? []);
     }
     catch (GuzzleException | \JsonException) {
       return new Response(status: 503);

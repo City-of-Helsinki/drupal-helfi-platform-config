@@ -178,7 +178,17 @@ final class LinkedEventsSelect2Widget extends Select2Widget {
    *   The selected items.
    */
   protected function getSelectedOptions(FieldItemListInterface $items): array {
-    return !empty($this->options) ? array_keys($this->options) : [];
+    // Only the stored values are selected. With a keyword set,
+    // $this->options contains every keyword of the set, not just the
+    // selected ones.
+    $selected = [];
+    foreach ($items as $item) {
+      $value = $item->{$this->column};
+      if (is_string($value) && ($yso_code = self::cacheKeywordJson($value)) !== NULL) {
+        $selected[] = $yso_code;
+      }
+    }
+    return $selected;
   }
 
   /**
@@ -201,7 +211,14 @@ final class LinkedEventsSelect2Widget extends Select2Widget {
       if (isset($options[$item->id])) {
         continue;
       }
-      $options[$item->id] = $this->getOptionLabel((string) json_encode($item));
+      $json = (string) json_encode($item);
+
+      // Options use the yso-code as the value. Cache the full keyword data
+      // so that the selected keyword can be stored on submit.
+      // @see self::massageFormValues()
+      self::cacheKeywordJson($json);
+
+      $options[$item->id] = $this->getOptionLabel($json);
     }
 
     natcasesort($options);

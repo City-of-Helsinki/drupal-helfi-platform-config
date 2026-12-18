@@ -10,7 +10,7 @@ field_name: field_event_list_place
 entity_type: paragraph
 bundle: event_list
 label: Place
-description: 'Filter content by location.'
+description: ''
 required: false
 translatable: false
 default_value: {  }
