@@ -116,9 +116,9 @@ import Panzoom from '@panzoom/panzoom';
    * Fit the image to the screen at 1×.
    */
   const fitImage = () => {
-    ['width', 'height', 'max-width', 'max-height', 'inset', 'margin'].forEach((property) =>
-      image.style.removeProperty(property),
-    );
+    for (const property of ['width', 'height', 'max-width', 'max-height', 'inset', 'margin']) {
+      image.style.removeProperty(property);
+    }
   };
 
   /**
@@ -383,7 +383,10 @@ import Panzoom from '@panzoom/panzoom';
     // Zoom trackpad pinches in proportion to the gesture.
     if (event.ctrlKey) {
       event.preventDefault();
-      const scale = Math.min(Math.max(panzoom.getScale() * Math.exp(-event.deltaY * PINCH_SPEED), MIN_SCALE), MAX_SCALE);
+      const scale = Math.min(
+        Math.max(panzoom.getScale() * Math.exp(-event.deltaY * PINCH_SPEED), MIN_SCALE),
+        MAX_SCALE,
+      );
       if (scale === panzoom.getScale()) return;
 
       clearTimeout(zooming);
