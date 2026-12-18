@@ -5,17 +5,11 @@ declare(strict_types=1);
 namespace Drupal\helfi_search\SimilarContent;
 
 use Drupal\Component\Utility\Unicode;
-use Drupal\Core\Database\Connection;
 use Drupal\Core\Entity\ContentEntityInterface;
-use Drupal\helfi_platform_config\MultisiteSearch;
-use Drupal\helfi_search\DocumentKeyTrait;
+use Drupal\helfi_search\ChunkSimilaritySearch;
+use Drupal\helfi_search\Elasticsearch\Hit;
 use Drupal\helfi_search\EmbeddingModel;
-use Drupal\helfi_search\QueryBuilder;
-use Drupal\helfi_search\Vector;
-use Drupal\search_api\Utility\Utility;
-use Elastic\Elasticsearch\Client;
-use Elastic\Elasticsearch\Response\Elasticsearch;
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Drupal\helfi_search\SimilarContent\DTO\SimilarDocument;
 
 /**
  * Finds content that is similar to an entity.
@@ -23,9 +17,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  * @phpstan-import-type SimilarMatch from SimilarDocument
  * @phpstan-import-type SimilarChunks from SimilarDocument
  */
-final class SimilarContentFinder {
-
-  use DocumentKeyTrait;
+final readonly class SimilarContentFinder {
 
   /**
    * Minimum cosine similarity for a chunk to count as similar content.
@@ -38,19 +30,9 @@ final class SimilarContentFinder {
   private const int SIZE = 10;
 
   /**
-   * Number of KNN candidates per shard, per chunk.
-   */
-  private const int NUM_CANDIDATES = 50;
-
-  /**
    * Bundles that are never reported as similar content.
    */
   private const array EXCLUDED_BUNDLES = ['news_item', 'news_article'];
-
-  /**
-   * Prefix of the inner hits name of a chunk.
-   */
-  private const string INNER_HITS_PREFIX = 'chunk_';
 
   /**
    * Maximum characters of chunks what is shown before and after a match.
@@ -58,10 +40,7 @@ final class SimilarContentFinder {
   private const int CONTEXT_LENGTH = 100;
 
   public function __construct(
-    private readonly Connection $database,
-    private readonly MultisiteSearch $multisiteSearch,
-    #[Autowire(service: 'helfi_platform_config.etusivu_elastic_client')]
-    private readonly Client $elasticClient,
+    private ChunkSimilaritySearch $search,
   ) {
   }
 
@@ -70,94 +49,46 @@ final class SimilarContentFinder {
    *
    * @param \Drupal\Core\Entity\ContentEntityInterface $entity
    *   The entity to compare.
-   * @param \Drupal\helfi_search\EmbeddingModel $model
-   *   The model the chunks were embedded with.
    * @param int $size
    *   Maximum number of documents to return.
    *
-   * @return \Drupal\helfi_search\SimilarContent\SimilarDocument[]
+   * @return \Drupal\helfi_search\SimilarContent\DTO\SimilarDocument[]
    *   The similar documents, most similar first.
    *
    * @throws \Elastic\Elasticsearch\Exception\ElasticsearchException
    * @throws \Elastic\Transport\Exception\TransportException
    */
-  public function findSimilar(ContentEntityInterface $entity, EmbeddingModel $model = EmbeddingModel::DEFAULT, int $size = self::SIZE): array {
-    $query = $this->database->select(self::CHUNK_TABLE, 'c')
-      ->fields('c', ['vector', 'snippet']);
+  public function findSimilar(ContentEntityInterface $entity, int $size = self::SIZE): array {
+    $fieldPrefix = EmbeddingModel::DEFAULT->fieldPrefix();
 
-    $rows = self::keyCondition($query, $entity)
-      ->condition('model', $model->value)
-      ->orderBy('delta')
-      ->execute()
-      ->fetchAll();
+    $hits = $this->search->search(
+      $entity,
+      filter: [
+        'must_not' => [['terms' => ['entity_bundle' => self::EXCLUDED_BUNDLES]]],
+      ],
+      size: $size,
+      similarity: self::SIMILARITY_THRESHOLD,
+      source: [
+        'label',
+        'url',
+        'instance',
+        'entity_type',
+        'entity_bundle',
+        'published_at',
+        'changed',
+        $fieldPrefix . '.content',
+      ],
+      innerHits: TRUE,
+    );
 
-    if (!$rows) {
+    if (!$hits) {
       return [];
     }
 
-    $language = $entity->language()->getId();
-    $ownId = $this->multisiteSearch->addPrefixToId(Utility::createCombinedId(
-      'entity:' . $entity->getEntityTypeId(),
-      $entity->id() . ':' . $language,
-    ));
-
-    $filter = [
-      'bool' => [
-        'must' => [['term' => ['search_api_language' => $language]]],
-        'must_not' => [
-          ['ids' => ['values' => [$ownId]]],
-          ['terms' => ['entity_bundle' => self::EXCLUDED_BUNDLES]],
-        ],
-      ],
-    ];
-
-    // One KNN clause per chunk. Elasticsearch merges the clauses into a
-    // single hit list and sums the scores of a document that several clauses
-    // return, so the result is ranked by overall similarity to the entity.
-    // https://www.elastic.co/docs/solutions/search/vector/knn#_search_multiple_knn_fields
-    $fieldPrefix = $model->fieldPrefix();
-    $knn = [];
-    $chunks = [];
-    foreach (array_values($rows) as $delta => $row) {
-      $chunks[] = (string) $row->snippet;
-      $knn[] = [
-        'field' => $fieldPrefix . '.vector',
-        'query_vector' => Vector::unpack($row->vector),
-        'k' => $size,
-        'num_candidates' => max(self::NUM_CANDIDATES, $size),
-        // Raw cosine similarity floor.
-        'similarity' => self::SIMILARITY_THRESHOLD,
-        'filter' => $filter,
-        // Return the position of the closest chunk under a unique name.
-        'inner_hits' => [
-          'name' => self::INNER_HITS_PREFIX . $delta,
-          '_source' => FALSE,
-          'size' => 1,
-        ],
-      ];
-    }
-
-    $response = $this->elasticClient->search([
-      'index' => QueryBuilder::EMBEDDINGS_INDEX,
-      'body' => [
-        'knn' => $knn,
-        'size' => $size,
-        '_source' => [
-          'label',
-          'url',
-          'instance',
-          'entity_type',
-          'entity_bundle',
-          'published_at',
-          'changed',
-          $fieldPrefix . '.content',
-        ],
-      ],
-    ]);
-    assert($response instanceof Elasticsearch);
+    $chunks = $this->search->snippets($entity);
 
     $documents = [];
-    foreach ($response->asArray()['hits']['hits'] ?? [] as $hit) {
+    foreach ($hits as $hit) {
       $matches = $this->matches($hit, $chunks, $fieldPrefix);
 
       // Skip documents without chunks above the similarity floor.
@@ -173,7 +104,7 @@ final class SimilarContentFinder {
   /**
    * Pairs the chunks of the entity with the closest chunks of a hit.
    *
-   * @param array<string, mixed> $hit
+   * @param \Drupal\helfi_search\Elasticsearch\Hit $hit
    *   The hit.
    * @param list<string> $chunks
    *   The chunks of the entity.
@@ -183,18 +114,15 @@ final class SimilarContentFinder {
    * @return list<SimilarMatch>
    *   The matching chunks with the chunks before and after them.
    */
-  private function matches(array $hit, array $chunks, string $fieldPrefix): array {
-    $hitChunks = [];
-    foreach ($hit['_source'][$fieldPrefix] ?? [] as $hitChunk) {
-      $hitChunks[] = is_string($hitChunk['content'] ?? NULL) ? $hitChunk['content'] : '';
-    }
+  private function matches(Hit $hit, array $chunks, string $fieldPrefix): array {
+    $hitChunks = $hit->nestedStrings($fieldPrefix, 'content');
 
     $matches = [];
     foreach ($chunks as $delta => $chunk) {
-      $offset = $hit['inner_hits'][self::INNER_HITS_PREFIX . $delta]['hits']['hits'][0]['_nested']['offset'] ?? NULL;
+      $offset = $hit->innerHitOffset(ChunkSimilaritySearch::INNER_HITS_PREFIX . $delta);
 
       // Skip chunks that did not return the hit.
-      if (!is_int($offset) || ($hitChunks[$offset] ?? '') === '' || $chunk === '') {
+      if ($offset === NULL || ($hitChunks[$offset] ?? '') === '' || $chunk === '') {
         continue;
       }
       $matches[] = [

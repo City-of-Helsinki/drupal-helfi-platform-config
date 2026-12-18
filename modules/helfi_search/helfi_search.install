@@ -7,8 +7,12 @@
 
 declare(strict_types=1);
 
+use Drupal\Core\Entity\FieldableEntityInterface;
+use Drupal\helfi_platform_config\Helper\BlockInstaller;
 use Drupal\helfi_search\DocumentState;
+use Drupal\helfi_search\Plugin\search_api\processor\RecommendableProcessor;
 use Drupal\helfi_search\Plugin\search_api\processor\VectorEmbeddingsProcessor;
+use Drupal\helfi_search\Recommendations\RecommendationSettings;
 use Drupal\language\ConfigurableLanguageManagerInterface;
 use Drupal\search_api\Entity\Index;
 use Drupal\search_api\Item\Field;
@@ -201,6 +205,71 @@ function helfi_search_install(bool $is_syncing): void {
       ->set('status', TRUE)
       ->save();
   }
+
+  helfi_search_install_recommendations_block();
+}
+
+/**
+ * Places the recommendations block on HDBT themed sites.
+ */
+function helfi_search_install_recommendations_block(): void {
+  if (!\Drupal::moduleHandler()->moduleExists('block')) {
+    return;
+  }
+
+  $theme = \Drupal::service('theme_handler')->getDefault();
+
+  if (!str_starts_with($theme, 'hdbt')) {
+    return;
+  }
+
+  \Drupal::service(BlockInstaller::class)->install(helfi_search_recommendations_block_configuration(), [
+    ['theme' => $theme, 'region' => 'content'],
+    ['theme' => 'stark', 'region' => 'content'],
+  ]);
+}
+
+/**
+ * Gets the recommendations block configuration.
+ *
+ * @return array<string, mixed>
+ *   The block configuration.
+ */
+function helfi_search_recommendations_block_configuration(): array {
+  return [
+    'id' => 'helfi_search_recommendations',
+    'plugin' => 'helfi_search_recommendations',
+    'provider' => 'helfi_search',
+    'settings' => [
+      'id' => 'helfi_search_recommendations',
+      'label' => 'Recommended content',
+      'label_display' => FALSE,
+      'provider' => 'helfi_search',
+    ],
+    // Allow adding blocks before the recommendations.
+    'weight' => 10,
+    'visibility' => [
+      'language' => [
+        'id' => 'language',
+        'negate' => FALSE,
+        'context_mapping' => [
+          'language' => '@language.current_language_context:language_interface',
+        ],
+        'langcodes' => [
+          'fi' => 'fi',
+          'sv' => 'sv',
+          'en' => 'en',
+        ],
+      ],
+      // The block checks the entity itself. This keeps it away from pages
+      // that cannot have recommendations.
+      'request_path' => [
+        'id' => 'request_path',
+        'negate' => FALSE,
+        'pages' => "/node/*\r\n/tpr-service/*",
+      ],
+    ],
+  ];
 }
 
 /**
@@ -628,4 +697,103 @@ function helfi_search_update_11029(): void {
     ->setLabel('Changed');
   $index->addField($field);
   $index->save();
+}
+
+/**
+ * UHF-14057: Install the recommendation settings field.
+ */
+function helfi_search_update_11030(): void {
+  $updateManager = \Drupal::entityDefinitionUpdateManager();
+  $fieldManager = \Drupal::service('entity_field.manager');
+
+  // The storage definitions come from
+  // \Drupal\helfi_search\Hook\RecommendationSettingsHooks.
+  foreach ($updateManager->getEntityTypes() as $entityTypeId => $entityType) {
+    if (!$entityType->entityClassImplements(FieldableEntityInterface::class)) {
+      continue;
+    }
+
+    $definition = $fieldManager->getFieldStorageDefinitions($entityTypeId)[RecommendationSettings::FIELD_NAME] ?? NULL;
+
+    if (!$definition || $updateManager->getFieldStorageDefinition(RecommendationSettings::FIELD_NAME, $entityTypeId)) {
+      continue;
+    }
+
+    $updateManager->installFieldStorageDefinition(RecommendationSettings::FIELD_NAME, $entityTypeId, 'helfi_search', $definition);
+  }
+
+  // Keep the default visibility of the block, it is hidden on some instances.
+  $state = \Drupal::state();
+  $default = $state->get('helfi_recommendations.suggested_topics_default_show_block');
+
+  if ($default !== NULL) {
+    $state->set('helfi_search.recommendations_default_show_block', (bool) $default);
+  }
+}
+
+/**
+ * UHF-14057: Replace the helfi_recommendations block.
+ */
+function helfi_search_update_11031(): void {
+  if (!\Drupal::moduleHandler()->moduleExists('block')) {
+    return;
+  }
+
+  \Drupal::entityTypeManager()
+    ->getStorage('block')
+    ->load('helfirecommendationsblock')
+    ?->delete();
+
+  helfi_search_install_recommendations_block();
+}
+
+/**
+ * UHF-14057: Add the recommendable field to the embeddings index.
+ */
+function helfi_search_update_11032(): void {
+  $index = Index::load('embeddings');
+
+  if (!$index) {
+    return;
+  }
+
+  $changed = FALSE;
+
+  if (!$index->isValidProcessor('helfi_search_recommendable')) {
+    $plugin_helper = \Drupal::service('search_api.plugin_helper');
+    $index->addProcessor(
+      $plugin_helper->createProcessorPlugin($index, 'helfi_search_recommendable')
+    );
+    $changed = TRUE;
+  }
+
+  if (!$index->getField('recommendable')) {
+    $field = (new Field($index, 'recommendable'))
+      ->setType('boolean')
+      ->setPropertyPath(RecommendableProcessor::PROPERTY)
+      ->setLabel('Recommendable');
+    $index->addField($field);
+    $changed = TRUE;
+  }
+
+  if ($changed) {
+    $index->save();
+    $index->reindex();
+  }
+}
+
+/**
+ * UHF-14057: Index absolute URLs to the embeddings index.
+ */
+function helfi_search_update_11033(): void {
+  $index = Index::load('embeddings');
+  $field = $index?->getField('url');
+
+  if (!$field || !empty($field->getConfiguration()['absolute'])) {
+    return;
+  }
+
+  $field->setConfiguration(['absolute' => TRUE] + $field->getConfiguration());
+  $index->save();
+  $index->reindex();
 }

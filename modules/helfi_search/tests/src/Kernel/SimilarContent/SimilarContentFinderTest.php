@@ -8,6 +8,7 @@ use Drupal\Component\Serialization\Json;
 use Drupal\Core\Database\Connection;
 use Drupal\entity_test\Entity\EntityTestMulRevPub;
 use Drupal\helfi_platform_config\MultisiteSearch;
+use Drupal\helfi_search\ChunkSimilaritySearch;
 use Drupal\helfi_search\EmbeddingModel;
 use Drupal\helfi_search\Pipeline\Chunk;
 use Drupal\helfi_search\SimilarContent\SimilarContentFinder;
@@ -70,7 +71,7 @@ class SimilarContentFinderTest extends KernelTestBase {
     $noInnerHit = ['hits' => ['hits' => []]];
 
     $history = [];
-    $finder = new SimilarContentFinder(
+    $finder = new SimilarContentFinder(new ChunkSimilaritySearch(
       $this->container->get(Connection::class),
       $this->container->get(MultisiteSearch::class),
       $this->createMockElasticsearchClient([
@@ -104,7 +105,7 @@ class SimilarContentFinderTest extends KernelTestBase {
           ],
         ]),
       ], $history),
-    );
+    ));
 
     $documents = $finder->findSimilar($entity);
 

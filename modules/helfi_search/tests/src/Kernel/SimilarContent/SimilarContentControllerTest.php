@@ -10,6 +10,7 @@ use Drupal\helfi_api_base\Environment\EnvironmentEnum;
 use Drupal\helfi_api_base\Environment\EnvironmentResolverInterface;
 use Drupal\helfi_api_base\Environment\Project;
 use Drupal\helfi_platform_config\MultisiteSearch;
+use Drupal\helfi_search\ChunkSimilaritySearch;
 use Drupal\helfi_search\EmbeddingModel;
 use Drupal\helfi_search\Pipeline\Chunk;
 use Drupal\helfi_search\SimilarContent\SimilarContentController;
@@ -204,11 +205,11 @@ class SimilarContentControllerTest extends KernelTestBase {
    */
   private function createController(array $responses): SimilarContentController {
     return new SimilarContentController(
-      new SimilarContentFinder(
+      new SimilarContentFinder(new ChunkSimilaritySearch(
         $this->container->get(Connection::class),
         $this->container->get(MultisiteSearch::class),
         $this->createMockElasticsearchClient($responses),
-      ),
+      )),
       $this->container->get(EnvironmentResolverInterface::class),
       $this->container->get('date.formatter'),
       $this->container->get('entity_type.bundle.info'),

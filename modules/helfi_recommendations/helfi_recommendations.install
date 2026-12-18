@@ -163,6 +163,8 @@ function helfi_recommendations_get_block_configurations(string $theme) : array {
       'id' => 'helfirecommendationsblock',
       'plugin' => 'helfi_recommendations',
       'provider' => 'helfi_recommendations',
+      // The block is replaced by the helfi_search_recommendations block.
+      'status' => FALSE,
       'settings' => [
         'id' => 'helfi_recommendations',
         'label' => 'AI powered recommendations',

@@ -11,6 +11,7 @@ use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\EntityTypeBundleInfoInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\Utility\Error;
+use Drupal\helfi_search\SimilarContent\DTO\SimilarDocument;
 use Drupal\helfi_api_base\Environment\EnvironmentResolverException;
 use Drupal\helfi_api_base\Environment\EnvironmentResolverInterface;
 use Elastic\Elasticsearch\Exception\ElasticsearchException;
@@ -27,7 +28,7 @@ final class SimilarContentController extends ControllerBase {
   /**
    * Static cache so title() and view() share one query.
    *
-   * @phpstan-var array<string, \Drupal\helfi_search\SimilarContent\SimilarDocument[]>
+   * @phpstan-var array<string, \Drupal\helfi_search\SimilarContent\DTO\SimilarDocument[]>
    */
   private array $documents = [];
 
@@ -105,7 +106,7 @@ final class SimilarContentController extends ControllerBase {
   /**
    * Finds the similar documents once per translation.
    *
-   * @return \Drupal\helfi_search\SimilarContent\SimilarDocument[]
+   * @return \Drupal\helfi_search\SimilarContent\DTO\SimilarDocument[]
    *   The similar documents.
    */
   private function documents(ContentEntityInterface $translation): array {
@@ -127,7 +128,7 @@ final class SimilarContentController extends ControllerBase {
   /**
    * Builds the template variables of a document.
    *
-   * @param \Drupal\helfi_search\SimilarContent\SimilarDocument $document
+   * @param \Drupal\helfi_search\SimilarContent\DTO\SimilarDocument $document
    *   The document.
    *
    * @return array<string, mixed>

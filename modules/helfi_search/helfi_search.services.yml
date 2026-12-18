@@ -5,6 +5,38 @@ parameters:
     - { entity_type: 'tpr_service' }
     - { entity_type: 'tpr_unit' }
 
+  # Bundles that use recommendations. Content can be recommended from
+  # any instance, so this list is shared by all instances.
+  #
+  # Keys:
+  #   - entity_type, bundle.
+  #   - instances: Instances that the recommendations always come from.
+  #     Editors can choose when omitted.
+  #   - content_types: Bundles, keyed by entity type, that are always
+  #     recommended. Editors can choose when omitted.
+  #   - recommended_for_days: Content of this bundle is recommended this many
+  #     days after it was published. Recommended regardless of age when
+  #     omitted.
+  #   - show_publish_date: Whether recommended content of this bundle shows
+  #     its publish date.
+  helfi_search.recommendation_bundles:
+    - entity_type: 'node'
+      bundle: 'news_article'
+      instances: ['etusivu']
+      content_types: { node: ['news_article', 'news_item'] }
+      recommended_for_days: 365
+      show_publish_date: true
+    - entity_type: 'node'
+      bundle: 'news_item'
+      instances: ['etusivu']
+      content_types: { node: ['news_article', 'news_item'] }
+      recommended_for_days: 365
+      show_publish_date: true
+    - entity_type: 'node'
+      bundle: 'page'
+    - entity_type: 'tpr_service'
+      bundle: 'tpr_service'
+
 services:
   _defaults:
     autowire: true
@@ -30,8 +62,13 @@ services:
   Drupal\helfi_search\QueryBuilder: ~
 
   Drupal\helfi_search\EventSubscriber\SearchApiSubscriber: ~
+  Drupal\helfi_search\EventSubscriber\EmbeddingsCacheTagSubscriber: ~
 
+  Drupal\helfi_search\ChunkSimilaritySearch: ~
   Drupal\helfi_search\SimilarContent\SimilarContentFinder: ~
+  Drupal\helfi_search\Recommendations\RecommendationSettings: ~
+  Drupal\helfi_search\Recommendations\RecommendationFinder: ~
+  Drupal\helfi_search\Recommendations\LegacySettingsMigrator: ~
   Drupal\helfi_search\SimilarContent\EntityNotifications\SimilarContentNotificationProvider:
     tags:
       - { name: helfi_platform_config.entity_notification_provider }
