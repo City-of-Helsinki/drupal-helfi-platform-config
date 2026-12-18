@@ -81,83 +81,37 @@ final class Districts {
   ];
 
   /**
-   * Checks whether a number is a district number.
-   *
-   * @param int $number
-   *   The number.
-   *
-   * @return bool
-   *   TRUE for 1–59.
-   */
-  public static function isValid(int $number): bool {
-    return isset(self::NAMES[$number]);
-  }
-
-  /**
-   * Gets a district by number.
-   *
-   * @param int $number
-   *   The district number.
-   *
-   * @return \Drupal\helfi_ai\District\District
-   *   The district.
-   *
-   * @throws \OutOfRangeException
-   *   When the number is not a district number.
-   */
-  public static function get(int $number): District {
-    if (!self::isValid($number)) {
-      throw new \OutOfRangeException(sprintf('No district number %d', $number));
-    }
-    [$fi, $sv] = self::NAMES[$number];
-
-    return new District($number, $fi, $sv);
-  }
-
-  /**
-   * Finds a district by its exact Finnish or Swedish name.
+   * Finds a district by its Finnish or Swedish name.
    *
    * @param string $name
    *   The name; case, spaces and dashes are ignored.
    *
    * @return int|null
-   *   The district number, or NULL when the name is not a district name.
+   *   The district number, or NULL.
    */
   public static function numberFromName(string $name): ?int {
-    static $index = NULL;
+    $name = NameRegister::normalizeName($name);
 
-    if ($index === NULL) {
-      $index = [];
-      foreach (self::NAMES as $number => $names) {
-        foreach ($names as $districtName) {
-          $index[NameRegister::normalizeName($districtName)] = $number;
-        }
+    foreach (self::NAMES as $number => $names) {
+      if (in_array($name, array_map(NameRegister::normalizeName(...), $names), TRUE)) {
+        return $number;
       }
     }
-    return $index[NameRegister::normalizeName($name)] ?? NULL;
+    return NULL;
   }
 
   /**
-   * Converts a register value to a district number.
+   * Converts a register value such as '047' or '2' to a district number.
    *
-   * Accepts '047', '2' and 2.
-   *
-   * @param string|int $value
+   * @param string $value
    *   The value.
    *
    * @return int|null
-   *   The district number, or NULL when the value is not a district, such
-   *   as the territorial sea ('000', '099') or a register village (4xx).
+   *   The district number, or NULL for non-districts such as the sea ('099')
+   *   or register villages (4xx).
    */
-  public static function normalize(string|int $value): ?int {
-    if (is_string($value)) {
-      $value = trim($value);
-      if (preg_match('/^(\d{1,3})$/', $value, $matches) !== 1) {
-        return NULL;
-      }
-      $value = (int) $matches[1];
-    }
-    return self::isValid($value) ? $value : NULL;
+  public static function normalize(string $value): ?int {
+    return ctype_digit($value) && isset(self::NAMES[(int) $value]) ? (int) $value : NULL;
   }
 
 }

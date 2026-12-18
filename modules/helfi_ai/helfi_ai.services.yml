@@ -21,12 +21,7 @@ services:
   Drupal\helfi_ai\District\NameRegister: ~
   Drupal\helfi_ai\District\DistrictResolver: ~
   Drupal\helfi_ai\District\DistrictGuesser: ~
-  Drupal\helfi_ai\District\DistrictGuessRepository: ~
-  Drupal\helfi_ai\District\DistrictGuessScheduler: ~
-  Drupal\helfi_ai\District\DistrictGuessProcessor: ~
-  Drupal\helfi_ai\District\DistrictGuessIndexer:
-    arguments:
-      $trackingManager: '@?search_api.entity_datasource.tracking_manager'
+  Drupal\helfi_ai\District\DistrictStorage: ~
 
   Drupal\helfi_ai\ToneCheck\ToneCheckPrecheck: ~
 

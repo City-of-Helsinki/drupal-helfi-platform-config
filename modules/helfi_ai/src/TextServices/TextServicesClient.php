@@ -98,7 +98,8 @@ class TextServicesClient implements TextServicesClientInterface {
    */
   private function request(TextServicesRequest $request, bool $stream): ResponseInterface {
     $payload = ['text' => $request->text];
-    if (!$request->service->isDecision()) {
+    // Decision services reject content_language (HTTP 400).
+    if ($request->service !== Service::PlaceRelevance) {
       $payload['content_language'] = $request->langcode;
     }
     if ($stream) {
