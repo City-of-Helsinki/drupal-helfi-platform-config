@@ -9,6 +9,7 @@ use Drupal\Core\Queue\DelayedRequeueException;
 use Drupal\Core\Queue\QueueInterface;
 use Drupal\Core\Queue\SuspendQueueException;
 use Drupal\helfi_ai\District\DistrictGuesser;
+use Drupal\helfi_ai\District\DistrictInput;
 use Drupal\helfi_ai\District\DistrictStorage;
 use Drupal\helfi_ai\District\WfsException;
 use Drupal\helfi_ai\Drush\Commands\DistrictGuessCommand;
@@ -37,6 +38,7 @@ use Symfony\Component\Console\Tester\CommandTester;
  */
 #[Group('helfi_ai')]
 #[CoversClass(DistrictGuessHooks::class)]
+#[CoversClass(DistrictInput::class)]
 #[CoversClass(DistrictGuessQueueWorker::class)]
 #[CoversClass(DistrictGuessCommand::class)]
 #[CoversClass(DistrictGuessInputEvent::class)]
@@ -75,7 +77,7 @@ class DistrictGuessTest extends EntityKernelTestBase {
   private array $guessed = [];
 
   /**
-   * The input listener that guesses nodes from their title.
+   * The input listener that guesses pages from their title.
    *
    * @var \Closure(\Drupal\helfi_ai\Event\DistrictGuessInputEvent): void
    */
@@ -122,7 +124,9 @@ class DistrictGuessTest extends EntityKernelTestBase {
     ])->save();
 
     $this->listener = function (DistrictGuessInputEvent $event): void {
-      $event->text = (string) $event->entity->label();
+      if ($event->entity->bundle() === 'page') {
+        $event->text = (string) $event->entity->label();
+      }
     };
     $this->container->get('event_dispatcher')->addListener(DistrictGuessInputEvent::class, $this->listener);
 
@@ -258,14 +262,10 @@ class DistrictGuessTest extends EntityKernelTestBase {
     $admin = $this->createUser([], NULL, TRUE);
     $this->assertFalse($node->get('district')->access('view', $admin));
 
-    // An unchanged save is queued but not guessed again.
+    // An unchanged save queues nothing.
     $this->node->save();
-    $this->assertSame($items, $this->claimQueued());
-    $this->setIndexed();
-    $this->process('fi');
-    $this->process('sv');
+    $this->assertSame([], $this->claimQueued());
     $this->assertSame(['fi:Kallio', 'sv:Berghäll'], $this->guessed);
-    $this->assertFalse($this->needsReindex('fi'));
 
     // A guess of a text that changed during it is not stored.
     $this->answers['Kamppi'] = function (): int {
@@ -274,6 +274,7 @@ class DistrictGuessTest extends EntityKernelTestBase {
     };
     $this->answers['Vallila'] = 22;
     $this->node->setTitle('Kamppi')->save();
+    $this->assertSame([$items[0]], $this->claimQueued());
     $this->process('fi');
     $this->assertSame(self::expectedRow(11, 'Kallio'), $this->row('fi'));
     $this->setIndexed();
@@ -344,8 +345,13 @@ class DistrictGuessTest extends EntityKernelTestBase {
     }
     $this->process('fi');
 
+    // Unpublishing queues the translation so that the worker clears its row.
     $storage->set('node', (string) $this->node->id(), 'fi', 4, 'hash');
+    $this->claimQueued();
     $this->node->setUnpublished()->save();
+    $this->assertSame([
+      ['entity_type' => 'node', 'entity_id' => (string) $this->node->id(), 'langcode' => 'fi'],
+    ], $this->claimQueued());
     $this->setIndexed();
     $this->process('fi');
     $this->assertNull($this->row('fi'));
@@ -354,24 +360,28 @@ class DistrictGuessTest extends EntityKernelTestBase {
   }
 
   /**
-   * The command queues the selected translations; no listener queues nothing.
+   * Only translations with new text are queued; no listener queues nothing.
    */
   public function testCommand(): void {
+    $this->claimQueued();
     NodeType::create(['type' => 'article', 'name' => 'Article'])->save();
     Node::create(['type' => 'article', 'title' => 'Article'])->save();
+    $this->assertSame([], $this->claimQueued());
 
-    $this->assertSame('Queued 3 node translations.', $this->runCommand());
-    $this->assertEqualsCanonicalizing([
-      ['entity_type' => 'node', 'entity_id' => '1', 'langcode' => 'fi'],
-      ['entity_type' => 'node', 'entity_id' => '1', 'langcode' => 'sv'],
-      ['entity_type' => 'node', 'entity_id' => '2', 'langcode' => 'en'],
-    ], $this->claimQueued());
+    $this->assertSame('Queued 2 node translations.', $this->runCommand());
     $this->assertSame('Queued 2 node translations.', $this->runCommand(['--bundle' => 'page,other']));
     $this->assertSame('Queued 1 node translations.', $this->runCommand(['--langcode' => 'sv']));
-    $this->assertCount(1, $this->claimQueued());
+    $this->assertSame([
+      ['entity_type' => 'node', 'entity_id' => '1', 'langcode' => 'sv'],
+    ], $this->claimQueued());
+
+    $this->answers = ['Kallio' => 11, 'Berghäll' => 13];
+    $this->process('fi');
+    $this->process('sv');
+    $this->assertSame('Queued 0 node translations.', $this->runCommand());
 
     $this->container->get('event_dispatcher')->removeListener(DistrictGuessInputEvent::class, $this->listener);
-    $this->node->save();
+    $this->node->setTitle('Kamppi')->save();
     $this->assertSame([], $this->claimQueued());
   }
 

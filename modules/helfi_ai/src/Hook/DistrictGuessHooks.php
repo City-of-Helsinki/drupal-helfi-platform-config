@@ -9,12 +9,9 @@ use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\DependencyInjection\AutowireTrait;
 use Drupal\Core\Field\FieldDefinitionInterface;
 use Drupal\Core\Hook\Attribute\Hook;
-use Drupal\Core\Queue\QueueFactory;
+use Drupal\helfi_ai\District\DistrictInput;
 use Drupal\helfi_ai\District\DistrictStorage;
-use Drupal\helfi_ai\Event\DistrictGuessInputEvent;
-use Drupal\helfi_ai\Plugin\QueueWorker\DistrictGuessQueueWorker;
 use Drupal\node\NodeInterface;
-use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 
 /**
  * Hook implementations for district guesses.
@@ -24,8 +21,7 @@ class DistrictGuessHooks {
   use AutowireTrait;
 
   public function __construct(
-    private readonly QueueFactory $queueFactory,
-    private readonly EventDispatcherInterface $eventDispatcher,
+    private readonly DistrictInput $input,
     private readonly DistrictStorage $storage,
   ) {
   }
@@ -49,15 +45,7 @@ class DistrictGuessHooks {
   #[Hook('node_insert')]
   #[Hook('node_update')]
   public function nodeSave(NodeInterface $node): void {
-    // Guessing is off until an instance subscribes to the input event.
-    if (!$this->eventDispatcher->hasListeners(DistrictGuessInputEvent::class)) {
-      return;
-    }
-    // Unchanged translations are skipped by the worker by their text hash.
-    $queue = $this->queueFactory->get(DistrictGuessQueueWorker::ID);
-    foreach (array_keys($node->getTranslationLanguages()) as $langcode) {
-      $queue->createItem(['entity_type' => 'node', 'entity_id' => (string) $node->id(), 'langcode' => $langcode]);
-    }
+    $this->input->queue($node);
   }
 
   /**

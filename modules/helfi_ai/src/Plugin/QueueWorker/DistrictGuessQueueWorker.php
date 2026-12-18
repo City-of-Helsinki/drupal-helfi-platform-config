@@ -13,17 +13,15 @@ use Drupal\Core\Queue\Attribute\QueueWorker;
 use Drupal\Core\Queue\DelayedRequeueException;
 use Drupal\Core\Queue\QueueWorkerBase;
 use Drupal\Core\Queue\SuspendQueueException;
-use Drupal\Core\Session\AnonymousUserSession;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\helfi_ai\District\DistrictGuesser;
+use Drupal\helfi_ai\District\DistrictInput;
 use Drupal\helfi_ai\District\DistrictStorage;
 use Drupal\helfi_ai\District\WfsException;
-use Drupal\helfi_ai\Event\DistrictGuessInputEvent;
 use Drupal\helfi_ai\TextServices\TextServicesException;
 use Drupal\search_api\Plugin\search_api\datasource\ContentEntityTrackingManager;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
-use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 
 /**
  * Guesses the district of one entity translation; never saves the entity.
@@ -55,7 +53,7 @@ final class DistrictGuessQueueWorker extends QueueWorkerBase implements Containe
     $plugin_definition,
     protected readonly EntityTypeManagerInterface $entityTypeManager,
     #[Autowire(service: 'entity.memory_cache')] protected readonly MemoryCacheInterface $memoryCache,
-    protected readonly EventDispatcherInterface $eventDispatcher,
+    protected readonly DistrictInput $input,
     protected readonly CacheTagsInvalidatorInterface $cacheTagsInvalidator,
     protected readonly DistrictGuesser $guesser,
     protected readonly DistrictStorage $storage,
@@ -79,7 +77,7 @@ final class DistrictGuessQueueWorker extends QueueWorkerBase implements Containe
       $this->storage->delete($type, $id, $langcode);
       return;
     }
-    $input = $this->input($translation);
+    $input = $this->input->build($translation);
     $row = $this->storage->get($type, $id, $langcode);
 
     if ($input === NULL) {
@@ -119,7 +117,7 @@ final class DistrictGuessQueueWorker extends QueueWorkerBase implements Containe
     // If the text changed during the guess, the save that changed it has
     // queued a newer item.
     $translation = $this->load($type, $id, $langcode);
-    if (!$translation || ($this->input($translation)[1] ?? NULL) !== $input[1]) {
+    if (!$translation || ($this->input->build($translation)[1] ?? NULL) !== $input[1]) {
       return;
     }
     $this->storage->set($type, $id, $langcode, $district, $input[1]);
@@ -153,25 +151,6 @@ final class DistrictGuessQueueWorker extends QueueWorkerBase implements Containe
       return NULL;
     }
     return $entity->getTranslation($langcode);
-  }
-
-  /**
-   * Builds the text of a translation and its hash.
-   *
-   * @param \Drupal\Core\Entity\ContentEntityInterface $translation
-   *   The translation.
-   *
-   * @return array{string, string}|null
-   *   The text and its hash, or NULL when the translation is not guessed.
-   */
-  private function input(ContentEntityInterface $translation): ?array {
-    if (!$translation->access('view', new AnonymousUserSession())) {
-      return NULL;
-    }
-    $event = $this->eventDispatcher->dispatch(new DistrictGuessInputEvent($translation));
-    $text = trim((string) $event->text);
-
-    return $text === '' ? NULL : [$text, hash('sha256', $text . DistrictGuesser::VERSION)];
   }
 
   /**

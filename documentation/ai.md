@@ -78,7 +78,7 @@ The `helfi_ai` module can guess which Helsinki district (kaupunginosa, 1–59) a
 
 ### Opting in
 
-Nothing is guessed until a module subscribes to `\Drupal\helfi_ai\Event\DistrictGuessInputEvent` and sets the text, e.g.:
+Nothing is guessed until a module subscribes to `\Drupal\helfi_ai\Event\DistrictGuessInputEvent` and sets the text. The subscriber decides which content is guessed: content it gives no text is never queued. For example, to guess only articles:
 
 ```php
 public function onInput(DistrictGuessInputEvent $event): void {
@@ -89,11 +89,11 @@ public function onInput(DistrictGuessInputEvent $event): void {
 }
 ```
 
-The event is dispatched only for translations anonymous users can view. Reading field values does not check access, so leave out parts the public does not see. No text means no guess and removes an earlier one.
+The subscriber runs on every node save, so return early for other content. The event is dispatched only for translations anonymous users can view. Reading field values does not check access, so leave out parts the public does not see. No text means no guess and removes an earlier one.
 
 ### Running the queue
 
-Saving a node queues each of its translations in `helfi_ai_district_guess`. A guess can take up to a minute, so the queue is not run by cron: run `drush queue:run helfi_ai_district_guess --lease-time=600` in a loop script like the other queue scripts in `docker/openshift/crons/`.
+Saving a node queues the translations whose text differs from the last guess in `helfi_ai_district_guess`, and those that lost their text so that their district is removed. A guess can take up to a minute, so the queue is not run by cron: run `drush queue:run helfi_ai_district_guess --lease-time=600` in a loop script like the other queue scripts in `docker/openshift/crons/`.
 
 A translation whose text and `DistrictGuesser::VERSION` are unchanged is skipped without an API call. Failures are logged as warnings. HTTP 401/403/404 suspend the run, errors caused by the text (HTTP 400/413/422) store no district until the text changes, and other errors retry the item after 10 minutes.
 
@@ -103,4 +103,4 @@ A translation whose text and `DistrictGuesser::VERSION` are unchanged is skipped
 
 ### Drush
 
-`drush helfi:ai:district-guess` queues node translations, e.g. for a backfill: `--bundle=article,page`, `--langcode=fi`. Unchanged translations cost no API calls, so queueing everything again is safe. A translation that is unpublished loses its guess, so publishing it again guesses it again.
+`drush helfi:ai:district-guess` queues the node translations whose guess is missing or outdated, e.g. for a backfill: `--bundle=article,page`, `--langcode=fi`. It applies the same rule as saving, so running it again queues only what changed. A translation that is unpublished loses its guess, so publishing it again guesses it again.
