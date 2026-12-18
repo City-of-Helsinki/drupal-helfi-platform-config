@@ -70,13 +70,48 @@ import Panzoom from '@panzoom/panzoom';
   };
 
   /**
+   * Keep the image size at 1× when the screen size changes.
+   */
+  const fixImageSize = () => {
+    const { offsetWidth: width, offsetHeight: height } = image;
+    Object.assign(image.style, {
+      width: `${width}px`,
+      height: `${height}px`,
+      maxWidth: 'none',
+      maxHeight: 'none',
+      inset: '0 auto auto 0',
+    });
+    centerImage();
+  };
+
+  /**
+   * Center the image with a fixed size on the screen.
+   */
+  const centerImage = () => {
+    if (!image.style.width) return;
+
+    const top = (stage.clientHeight - image.offsetHeight) / 2;
+    const left = (stage.clientWidth - image.offsetWidth) / 2;
+    image.style.margin = `${top}px 0 0 ${left}px`;
+  };
+
+  /**
+   * Fit the image to the screen at 1×.
+   */
+  const fitImage = () => {
+    ['width', 'height', 'max-width', 'max-height', 'inset', 'margin'].forEach((property) =>
+      image.style.removeProperty(property),
+    );
+  };
+
+  /**
    * Hide the spinner when the image is ready.
    */
   const onImageLoad = () => {
     if (!dialog.open) return;
     setLoading(false);
     image.style.removeProperty('opacity');
-    updateMaxScale();
+    fixImageSize();
   };
 
   /**
@@ -292,6 +327,7 @@ import Panzoom from '@panzoom/panzoom';
     image.height = Number(height);
     image.alt = alt ?? '';
     image.style.opacity = '0';
+    fitImage();
     setLoading(true);
     image.src = trigger.href;
 
@@ -345,6 +381,7 @@ import Panzoom from '@panzoom/panzoom';
     panzoom = null;
     dragging = false;
     image.removeAttribute('src');
+    fitImage();
     setLoading(false);
     document.documentElement.style.removeProperty('overflow');
     opener?.focus();
@@ -461,7 +498,7 @@ import Panzoom from '@panzoom/panzoom';
     });
     image.addEventListener('panzoomend', onDragEnd);
     window.addEventListener('resize', () => {
-      updateMaxScale();
+      centerImage();
       constrainPan(false);
     });
     image.addEventListener('load', onImageLoad);
