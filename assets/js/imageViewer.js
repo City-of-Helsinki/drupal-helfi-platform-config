@@ -15,7 +15,7 @@ import Panzoom from '@panzoom/panzoom';
   // Touch pinch zoom speed, higher values zoom faster.
   const PINCH_EXPONENT = 0.7;
   // Mouse wheel zoom speed, higher values zoom faster.
-  const WHEEL_STEP = 0.05;
+  const WHEEL_STEP = 0.08;
   // Pinch and wheel zoom can stop slightly off the 1×, 2×, 3× or 4× levels.
   // Treat values within this distance of those levels as equal to them.
   // For example, 0.01 means 3.0009× is treated as 3× when handling zoom buttons
