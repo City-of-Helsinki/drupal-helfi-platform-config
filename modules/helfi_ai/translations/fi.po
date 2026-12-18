@@ -162,3 +162,7 @@ msgstr[1] "Äänensävyn tarkistus muutti @count tekstiä. Tallenna sivu, jotta 
 msgctxt "Helfi AI"
 msgid "The tone check made no changes to the content."
 msgstr "Äänensävyn tarkistus ei tehnyt muutoksia sisältöön."
+
+msgctxt "Helfi AI"
+msgid "District"
+msgstr "Kaupunginosa"

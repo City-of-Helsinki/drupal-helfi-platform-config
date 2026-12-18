@@ -19,6 +19,7 @@ use GuzzleHttp\Psr7\Utils;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\TestWith;
+use PHPUnit\Framework\Attributes\UsesClass;
 
 /**
  * Tests the Helfi Text Services client.
@@ -26,6 +27,8 @@ use PHPUnit\Framework\Attributes\TestWith;
 #[Group('helfi_ai')]
 #[CoversClass(TextServicesClient::class)]
 #[CoversClass(TextServicesResponse::class)]
+#[CoversClass(Service::class)]
+#[UsesClass(TextServicesRequest::class)]
 class TextServicesClientTest extends UnitTestCase {
 
   use ApiTestTrait;
@@ -100,6 +103,19 @@ class TextServicesClientTest extends UnitTestCase {
       'response_format' => 'json_structure',
       'json_schema' => $schema,
     ], json_decode((string) $request->getBody(), TRUE));
+  }
+
+  /**
+   * A Decision service gets only the text, without the content language.
+   */
+  public function testSendDecision(): void {
+    $client = $this->createClient([new Response(200, [], '{"data": {}}')]);
+
+    $client->send(new TextServicesRequest(Service::PlaceRelevance, 'Kalliossa "puisto"', 'sv'));
+
+    $request = $this->history[0]['request'];
+    $this->assertSame(TextServicesClient::BASE_URL . '/dev/place-relevance', (string) $request->getUri());
+    $this->assertSame('{"text":"Kalliossa \"puisto\""}', (string) $request->getBody());
   }
 
   /**

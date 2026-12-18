@@ -97,7 +97,11 @@ class TextServicesClient implements TextServicesClientInterface {
    * @throws \Drupal\helfi_ai\TextServices\TextServicesException
    */
   private function request(TextServicesRequest $request, bool $stream): ResponseInterface {
-    $payload = ['text' => $request->text, 'content_language' => $request->langcode];
+    $payload = ['text' => $request->text];
+    // Decision services reject content_language (HTTP 400).
+    if ($request->service !== Service::PlaceRelevance) {
+      $payload['content_language'] = $request->langcode;
+    }
     if ($stream) {
       $payload['stream'] = TRUE;
     }

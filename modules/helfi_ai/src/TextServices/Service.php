@@ -18,4 +18,10 @@ enum Service: string {
   // Suggests SEO-friendly page titles.
   case SeoTitles = 'v1/seo-title-suggestions';
 
+  // Gives the probability that content concerns a specific place (Decision).
+  case PlaceRelevance = 'dev/place-relevance';
+
+  // Extracts the place mentions of content as structured data.
+  case PlaceMentions = 'dev/place-mentions';
+
 }

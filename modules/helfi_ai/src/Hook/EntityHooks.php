@@ -8,8 +8,11 @@ use Drupal\Core\Entity\Display\EntityDisplayInterface;
 use Drupal\Core\Entity\Display\EntityFormDisplayInterface;
 use Drupal\Core\Entity\Display\EntityViewDisplayInterface;
 use Drupal\Core\Entity\EntityTypeInterface;
+use Drupal\Core\Field\BaseFieldDefinition;
 use Drupal\Core\Hook\Attribute\Hook;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\helfi_ai\Field\AiSummaryFieldDefinition;
+use Drupal\helfi_ai\Field\DistrictItemList;
 
 /**
  * Hook implementations for Helfi AI module related entities.
@@ -23,10 +26,18 @@ class EntityHooks {
    */
   #[Hook('entity_base_field_info')]
   public function entityBaseFieldInfo(EntityTypeInterface $entity_type): array {
-    if (!in_array($entity_type->id(), ['node', 'tpr_service'], TRUE)) {
-      return [];
-    }
-    return AiSummaryFieldDefinition::create();
+    return match ($entity_type->id()) {
+      'node' => AiSummaryFieldDefinition::create() + [
+        'district' => BaseFieldDefinition::create('integer')
+          ->setLabel(new TranslatableMarkup('District', [], ['context' => 'Helfi AI']))
+          ->setComputed(TRUE)
+          ->setReadOnly(TRUE)
+          ->setTranslatable(TRUE)
+          ->setClass(DistrictItemList::class),
+      ],
+      'tpr_service' => AiSummaryFieldDefinition::create(),
+      default => [],
+    };
   }
 
   /**
