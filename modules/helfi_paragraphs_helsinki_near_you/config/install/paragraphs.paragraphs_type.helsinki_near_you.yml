@@ -1,0 +1,10 @@
+uuid: 4e24d882-bd5f-48a8-b1b0-4af4cbf45aa5
+langcode: en
+status: true
+dependencies: {  }
+id: helsinki_near_you
+label: 'Helsinki near you'
+icon_uuid: null
+icon_default: null
+description: 'Helsinki near you address search. Links to the Helsinki near you page.'
+behavior_plugins: {  }
