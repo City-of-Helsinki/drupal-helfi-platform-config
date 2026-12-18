@@ -166,11 +166,3 @@ msgstr "Äänensävyn tarkistus ei tehnyt muutoksia sisältöön."
 msgctxt "Helfi AI"
 msgid "District"
 msgstr "Kaupunginosa"
-
-msgctxt "Helfi AI"
-msgid "The Helsinki district the content concerns, guessed in the background with AI and the city registers."
-msgstr "Helsingin kaupunginosa, jota sisältö koskee. Arvataan taustalla tekoälyn ja kaupungin rekisterien avulla."
-
-msgctxt "Helfi AI"
-msgid "District guess queue"
-msgstr "Kaupunginosan tunnistuksen jono"

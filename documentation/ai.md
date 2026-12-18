@@ -72,94 +72,37 @@ The content types offering the button are read from configuration, so an instanc
 
 ## District guess
 
-The `helfi_ai` module can guess which Helsinki district (kaupunginosa, numbers 1–59) a piece of content concerns. The guess is made in the background and stored apart from the content, so it never saves the node and never interrupts an editor.
+The `helfi_ai` module can guess which Helsinki district (kaupunginosa, 1–59) a node translation concerns. The guess runs in a background queue and is stored in the table `helfi_ai_district`; the node is never saved.
 
-1. **Relevance.** [Helfi Text Services](#helfi-text-services) `dev/place-relevance` gives the probability that the content concerns a specific place. Below `helfi_ai.settings:district_guess.threshold` (0.4) the result is empty and nothing more is sent.
-2. **Place mentions.** `dev/place-mentions` lists the places the text mentions: addresses, streets, district names and numbers, blocks, property IDs, detailed plans and named places.
-3. **Districts from the registers.** The districts are looked up from the city's open registers on `kartta.hel.fi` (address, block, plan and name registers). The AI never decides the district itself. One district is elected: specific mentions (address, block, property ID, plan, district) outweigh streets and names, and a street in several districts votes for the one the other mentions agree on.
-
-The result is one district per entity translation, or none.
+1. `dev/place-relevance` gives the probability that the text concerns a specific place. Below 0.4 (`DistrictGuesser::THRESHOLD`) there is no district.
+2. `dev/place-mentions` lists the places the text mentions: addresses, streets, blocks, property IDs, detailed plans, district names and named places.
+3. The districts of those places are looked up from the city's registers on `kartta.hel.fi`, and one district is elected from them. The AI never picks the district itself.
 
 ### Opting in
 
-Nothing is guessed until a module subscribes to `\Drupal\helfi_ai\Event\DistrictGuessInputEvent` and sets the text to guess from. The subscriber decides which content is guessed:
+Nothing is guessed until a module subscribes to `\Drupal\helfi_ai\Event\DistrictGuessInputEvent` and sets the text, e.g.:
 
 ```php
-use Drupal\helfi_ai\Event\DistrictGuessInputEvent;
-use Drupal\node\NodeInterface;
-use Symfony\Component\EventDispatcher\EventSubscriberInterface;
-
-final class NoticeDistrictInput implements EventSubscriberInterface {
-
-  public static function getSubscribedEvents(): array {
-    return [DistrictGuessInputEvent::class => 'onInput'];
+public function onInput(DistrictGuessInputEvent $event): void {
+  $node = $event->entity;
+  if ($node->bundle() === 'article') {
+    $event->text = $node->label() . "\n\n" . strip_tags((string) $node->get('body')->value);
   }
-
-  public function onInput(DistrictGuessInputEvent $event): void {
-    $node = $event->entity;
-    if (!$node instanceof NodeInterface || $node->bundle() !== 'article') {
-      return;
-    }
-    $event->setText($node->label() . "\n\n" . strip_tags((string) $node->get('field_lead_in')->value));
-  }
-
 }
 ```
 
-The subscriber's contract:
+The event is dispatched only for translations anonymous users can view. Reading field values does not check access, so leave out parts the public does not see. No text means no guess and removes an earlier one.
 
-- It is called in the queue worker, **as the anonymous user**, right before the text is sent. Setting no text (or an empty text) means the translation is not guessed, and its earlier guess is cleared.
-- Translations that anonymous users cannot view (e.g. unpublished ones) are skipped before the event, like translations without text. Reading field values does not check access, so the subscriber must still leave out confidential or hidden parts.
-- Build the same text from the same content every time. Only a changed text is guessed again, so dates, counters or other changing output would cause a new guess (and its token cost) on every save.
-- Remove parts that only add noise, such as the appeal instructions of a decision.
-- Texts over 30 000 characters are cut. The module never logs the text or stores it whole; the stored guess keeps the place mentions it was based on, as written, in `helfi_ai_district_guess.data`.
+### Running the queue
 
-### When guesses are made
+Saving a node queues each of its translations in `helfi_ai_district_guess`. A guess can take up to a minute, so the queue is not run by cron: run `drush queue:run helfi_ai_district_guess --lease-time=600` in a loop script like the other queue scripts in `docker/openshift/crons/`.
 
-- Saving a node marks its changed translations (and any translation not handled yet) as waiting. Drafts that are not the default revision are skipped. Nothing else happens during the save.
-- `drush cron` moves up to 50 waiting translations to the queue `Drupal\helfi_ai\Plugin\QueueWorker\DistrictGuessQueueWorker`.
-- The queue worker guesses them. A guess takes about 5–60 seconds, so the worker does not run on cron. Run it with a loop script, e.g. `docker/openshift/crons/district-guess-queue.sh`:
-
-  ```bash
-  #!/bin/bash
-
-  source /init.sh
-
-  if ! is_drupal_module_enabled "helfi_ai"; then
-    exit 0
-  fi
-
-  while true
-  do
-    drush queue:run 'Drupal\helfi_ai\Plugin\QueueWorker\DistrictGuessQueueWorker' --time-limit=600 --lease-time=600
-    # Sleep for 5 minutes.
-    sleep 300
-  done
-  ```
-
-  `--lease-time=600` is required: with Drush's default 30-second lease, a second runner could take an item that is still being guessed, and the tokens would be spent twice.
-- A guess is stored only if the translation has not been saved again in the meantime; otherwise it is discarded and the new text is guessed.
-- A translation that is not guessed keeps an empty, finished row, so saving it again queues it only when its content has changed.
-- Each guess that the queue worker starts counts as an attempt. Failures are retried by later cron runs after 15, 30, 60 and 120 minutes. After 5 attempts the translation is marked failed and keeps its previous guess, until its text changes or it is retried with `--failed`. An error caused by the text itself (HTTP 400, 413 or 422) marks it failed at once.
-- A missing or invalid API key stops the queue run without counting an attempt; the translation is guessed on a later run.
-
-Locally: `drush cron && drush queue:run 'Drupal\helfi_ai\Plugin\QueueWorker\DistrictGuessQueueWorker' --lease-time=600`.
+A translation whose text and `DistrictGuesser::VERSION` are unchanged is skipped without an API call. Failures are logged as warnings. HTTP 401/403/404 suspend the run, errors caused by the text (HTTP 400/413/422) store no district until the text changes, and other errors retry the item after 10 minutes.
 
 ### Reading the result
 
-- In code: `$node->get('district')->value` gives the district number of that translation, or NULL. The computed field reads the table `helfi_ai_district_guess`. It is not shown on forms or pages, and field access is denied, so it is not exposed in JSON:API or REST.
-- The full guess (relevance, every mention and the register it was resolved from) is stored as JSON in the `data` column of `helfi_ai_district_guess`. `DistrictGuessRepository::load($entityType, $id, $langcode)` returns the district and the processing state.
-- Search API: add the property `district` (integer) of the node datasource to an index. When a guess changes, only that translation is marked for reindexing, and only on indexes that contain the field.
-- `\Drupal\helfi_ai\District\Districts` has the district names in Finnish and Swedish.
+`$node->get('district')->value` gives the district number of that translation, or NULL. Field access is denied, so the field is not on forms, JSON:API or Views. To search by district, add the node property `district` (integer) to a Search API index; a changed guess marks the translation for reindexing. Guesses can be wrong, so present them as such, e.g. "probably concerns …".
 
-Guesses can be wrong. Show them with that in mind, e.g. as "concerns probably …". Names that are not in the city's name register (e.g. Hakaniemi, Keskusta) are not resolved.
+### Drush
 
-### Commands
-
-| Command | Purpose |
-|---|---|
-| `drush helfi:ai:district-guess` | Marks translations as waiting: a backfill (`--bundle`, `--nid`, `--langcode`, `--since=2025-01-01`), recomputing guesses made with an older version (`--outdated`), retrying failed ones (`--failed`), guessing unchanged text again (`--force`, e.g. after a threshold change). `--outdated` and `--failed` cannot be combined with `--bundle`, `--nid` or `--since`. `--dry-run` only counts, `--limit=N` caps the number. Cron and the queue runner do the guessing. |
-
-### Costs
-
-Token usage is monitored in Text Services. As an estimate, one guess uses about 0.25k tokens plus the text for the relevance check, and about 2.9k tokens plus the text for the place mentions, which are only requested when the relevance check passes. A short notice of about 400 tokens therefore costs about 4k input tokens. Plan a backfill with `--dry-run` and `--limit` first.
+`drush helfi:ai:district-guess` queues node translations, e.g. for a backfill: `--bundle=article,page`, `--langcode=fi`. Unchanged translations cost no API calls, so queueing everything again is safe. A translation that is unpublished loses its guess, so publishing it again guesses it again.
