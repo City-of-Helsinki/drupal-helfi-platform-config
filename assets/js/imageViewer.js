@@ -1,10 +1,11 @@
 import Panzoom from '@panzoom/panzoom';
 
 ((Drupal, once) => {
-  // Smallest zoom level as a multiplier of the image size.
-  const MIN_SCALE = 1;
-  // Largest zoom level as a multiplier of the size that fills the screen.
-  const MAX_SCALE = 4;
+  // Image size multipliers for the zoom levels 1× to 4×.
+  const ZOOM_SCALES = [1, 2, 4, 8];
+  const MIN_SCALE = ZOOM_SCALES[0];
+  const MAX_SCALE = ZOOM_SCALES.at(-1);
+  const MAX_LEVEL = ZOOM_SCALES.length;
   // Pixels the view moves per arrow key press.
   const PAN_STEP = 50;
   // Trackpad pinch zoom speed, higher values zoom faster.
@@ -92,12 +93,6 @@ import Panzoom from '@panzoom/panzoom';
   const isDisabled = (button) => button.getAttribute('aria-disabled') === 'true';
 
   /**
-   * Convert a zoom level to an image scale.
-   */
-  const toScale = (zoomLevel) =>
-    MIN_SCALE + ((zoomLevel - MIN_SCALE) * (maxScale - MIN_SCALE)) / (MAX_SCALE - MIN_SCALE);
-
-  /**
    * Convert an image scale to a zoom level.
    */
   const toLevel = (scale) => MIN_SCALE + ((scale - MIN_SCALE) * (MAX_SCALE - MIN_SCALE)) / (maxScale - MIN_SCALE);
@@ -109,10 +104,10 @@ import Panzoom from '@panzoom/panzoom';
     if (!panzoom) return;
 
     const zoomLevel = toLevel(panzoom.getScale());
-    stage.classList.toggle('image-viewer__stage--zoomed', zoomLevel > MIN_SCALE + SCALE_TOLERANCE);
+    stage.classList.toggle('image-viewer__stage--zoomed', zoomLevel > 1 + SCALE_TOLERANCE);
     level.textContent = `${Math.round(zoomLevel * 10) / 10}×`;
-    zoomOutButton.setAttribute('aria-disabled', String(zoomLevel <= MIN_SCALE + SCALE_TOLERANCE));
-    zoomInButton.setAttribute('aria-disabled', String(zoomLevel >= MAX_SCALE - SCALE_TOLERANCE));
+    zoomOutButton.setAttribute('aria-disabled', String(zoomLevel <= 1 + SCALE_TOLERANCE));
+    zoomInButton.setAttribute('aria-disabled', String(zoomLevel >= MAX_LEVEL - SCALE_TOLERANCE));
   };
 
   /**
@@ -216,14 +211,15 @@ import Panzoom from '@panzoom/panzoom';
    * Zoom to a whole zoom level.
    */
   const zoomToLevel = (zoomLevel) => {
-    const target = Math.min(Math.max(zoomLevel, MIN_SCALE), MAX_SCALE);
+    stopMomentum();
+    const target = Math.min(Math.max(zoomLevel, 1), MAX_LEVEL);
     announcer.textContent = Drupal.t('Zoom level @level', { '@level': target }, { context: 'Image viewer' });
 
-    if (target === MIN_SCALE) {
+    if (target === 1) {
       panzoom.reset({ animate: !reducedMotion.matches });
       return;
     }
-    panzoom.zoom(toScale(target), { animate: !reducedMotion.matches });
+    panzoom.zoom(ZOOM_SCALES[target - 1], { animate: !reducedMotion.matches });
   };
 
   /**
@@ -315,8 +311,7 @@ import Panzoom from '@panzoom/panzoom';
     nextButton.setAttribute('aria-disabled', String(current === triggers.length - 1));
 
     announcer.textContent = '';
-    maxScale = MAX_SCALE;
-    panzoom.setOptions({ maxScale });
+    stopMomentum();
     panzoom.reset({ animate: false });
     updateControls();
   };
@@ -498,7 +493,7 @@ import Panzoom from '@panzoom/panzoom';
     panzoom = Panzoom(image, {
       canvas: true,
       cursor: '',
-      maxScale,
+      maxScale: MAX_SCALE,
       minScale: MIN_SCALE,
       panOnlyWhenZoomed: true,
       setTransform,
