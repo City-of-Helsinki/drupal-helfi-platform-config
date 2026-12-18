@@ -10,6 +10,10 @@ import Panzoom from '@panzoom/panzoom';
   const PAN_STEP = 50;
   // Trackpad pinch zoom speed, higher values zoom faster.
   const PINCH_SPEED = 0.014;
+  // Milliseconds without trackpad pinch events that end the pinch.
+  const PINCH_END_DELAY = 150;
+  // Touch pinch zoom speed, higher values zoom faster.
+  const PINCH_EXPONENT = 0.7;
   // Mouse wheel zoom speed, higher values zoom faster.
   const WHEEL_STEP = 0.05;
   // Pinch and wheel zoom can stop slightly off the 1×, 2×, 3× or 4× levels.
@@ -21,6 +25,12 @@ import Panzoom from '@panzoom/panzoom';
   const OVERSCROLL_RESISTANCE = 0.55;
   // Pointer movement in pixels that still counts as a click.
   const CLICK_TOLERANCE = 5;
+  // Touch pan speed kept per frame after release, lower values stop sooner.
+  const MOMENTUM_DECAY = 0.95;
+  // Touch pan speed in pixels per millisecond where the momentum stops.
+  const MOMENTUM_MIN_SPEED = 0.02;
+  // Milliseconds of touch pan movement used to measure the release speed.
+  const MOMENTUM_WINDOW = 250;
 
   // Skip zoom and pan animations for users who prefer reduced motion.
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -57,7 +67,14 @@ import Panzoom from '@panzoom/panzoom';
   let pointerStart;
   let stage;
   let dragging = false;
-  let maxScale = MAX_SCALE;
+  let zooming = null;
+  let pinched = false;
+  let panSamples = [];
+  let momentumFrame = null;
+  let momentumInterrupted = false;
+  // Touch points on the stage by pointer ID.
+  const touches = new Map();
+  let pinchStart;
 
   /**
    * Show or hide the loading spinner.
@@ -130,7 +147,13 @@ import Panzoom from '@panzoom/panzoom';
   /**
    * Convert an image scale to a zoom level.
    */
-  const toLevel = (scale) => MIN_SCALE + ((scale - MIN_SCALE) * (MAX_SCALE - MIN_SCALE)) / (maxScale - MIN_SCALE);
+  const toLevel = (scale) => {
+    const index = ZOOM_SCALES.findIndex((value) => value >= scale);
+    if (index < 1) return index ? MAX_LEVEL : 1;
+
+    const from = ZOOM_SCALES[index - 1];
+    return index + (scale - from) / (ZOOM_SCALES[index] - from);
+  };
 
   /**
    * Update the zoom level and button states.
@@ -146,19 +169,75 @@ import Panzoom from '@panzoom/panzoom';
   };
 
   /**
-   * Set the largest zoom relative to the size that fills the screen.
+   * Get the distance between the first two touch points.
    */
-  const updateMaxScale = () => {
-    if (!panzoom || !image.complete || !image.offsetWidth) return;
+  const getTouchDistance = () => {
+    const [first, second] = [...touches.values()];
+    return Math.hypot(second.x - first.x, second.y - first.y);
+  };
 
-    const barHeight = dialog.querySelector('.image-viewer__bar--top').offsetHeight;
-    const fillScale = Math.max(
-      stage.clientWidth / image.offsetWidth,
-      (stage.clientHeight - 2 * barHeight) / image.offsetHeight,
+  /**
+   * Zoom towards the point of the image nearest to the given screen point.
+   */
+  const zoomToPoint = (scale, clientX, clientY, event) => {
+    const rect = stage.getBoundingClientRect();
+    const current = panzoom.getScale();
+    const pan = panzoom.getPan();
+    const limit = (value, center, half) => Math.min(Math.max(value, center - half), center + half);
+    const x = limit(
+      clientX - rect.left - stage.clientLeft - image.offsetLeft - image.offsetWidth / 2,
+      pan.x * current,
+      (image.offsetWidth * current) / 2,
     );
-    maxScale = MAX_SCALE * Math.max(MIN_SCALE, fillScale);
-    panzoom.setOptions({ maxScale });
-    updateControls();
+    const y = limit(
+      clientY - rect.top - stage.clientTop - image.offsetTop - image.offsetHeight / 2,
+      pan.y * current,
+      (image.offsetHeight * current) / 2,
+    );
+    panzoom.zoom(scale, { animate: false, focal: { x: x * scale, y: y * scale } }, event);
+  };
+
+  /**
+   * Store a touch point and the zoom at the start of a pinch.
+   */
+  const onTouchStart = (event) => {
+    if (event.pointerType !== 'touch' || !panzoom) return;
+
+    touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (touches.size === 2) {
+      pinched = true;
+      pinchStart = { distance: getTouchDistance(), scale: panzoom.getScale() };
+    }
+  };
+
+  /**
+   * Scale the zoom level by the change in finger distance.
+   */
+  const onTouchMove = (event) => {
+    if (!touches.has(event.pointerId)) return;
+
+    touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (touches.size !== 2 || !pinchStart) return;
+
+    // Zoom the touch pinch here instead of in Panzoom.
+    event.stopPropagation();
+    const distance = getTouchDistance();
+    const scale = Math.min(
+      Math.max(pinchStart.scale * (distance / pinchStart.distance) ** PINCH_EXPONENT, MIN_SCALE),
+      MAX_SCALE,
+    );
+    if (scale === panzoom.getScale()) return;
+
+    const [first, second] = [...touches.values()];
+    zoomToPoint(scale, (first.x + second.x) / 2, (first.y + second.y) / 2, event);
+  };
+
+  /**
+   * Forget a touch point and end the pinch.
+   */
+  const onTouchEnd = (event) => {
+    touches.delete(event.pointerId);
+    pinchStart = null;
   };
 
   /**
@@ -190,7 +269,8 @@ import Panzoom from '@panzoom/panzoom';
    * Render the image with the pan clamped.
    */
   const setTransform = (element, { x, y, scale }) => {
-    const pan = clampPan(x, y, scale, dragging);
+    // Follow the pinch freely.
+    const pan = zooming || pinchStart ? { x, y } : clampPan(x, y, scale, dragging);
     element.style.transform = `scale(${scale}) translate(${pan.x}px, ${pan.y}px)`;
   };
 
@@ -198,7 +278,7 @@ import Panzoom from '@panzoom/panzoom';
    * Store the clamped pan in panzoom.
    */
   const constrainPan = (animate) => {
-    if (!panzoom || dragging) return;
+    if (!panzoom || dragging || zooming) return;
 
     const scale = panzoom.getScale();
     const { x, y } = panzoom.getPan();
@@ -215,14 +295,82 @@ import Panzoom from '@panzoom/panzoom';
   };
 
   /**
+   * Stop the pan momentum.
+   */
+  const stopMomentum = () => {
+    cancelAnimationFrame(momentumFrame);
+    momentumFrame = null;
+  };
+
+  /**
+   * Keep panning with the release speed of a touch pan and slow down.
+   */
+  const startMomentum = () => {
+    const now = performance.now();
+    const samples = panSamples.filter(({ time }) => now - time <= MOMENTUM_WINDOW);
+    if (reducedMotion.matches || samples.length < 2) return false;
+
+    const scale = panzoom.getScale();
+    const start = panzoom.getPan();
+    const limited = clampPan(start.x, start.y, scale);
+    // Let a pan past the edge spring back instead.
+    if (limited.x !== start.x || limited.y !== start.y) return false;
+
+    const first = samples[0];
+    const last = samples.at(-1);
+    const duration = last.time - first.time;
+    if (!duration) return false;
+
+    let speedX = (last.x - first.x) / duration;
+    let speedY = (last.y - first.y) / duration;
+    if (Math.hypot(speedX, speedY) < MOMENTUM_MIN_SPEED) return false;
+
+    let previous = now;
+    const step = (time) => {
+      const elapsed = time - previous;
+      previous = time;
+
+      const { x, y } = panzoom.getPan();
+      const nextX = x + speedX * elapsed;
+      const nextY = y + speedY * elapsed;
+      const next = clampPan(nextX, nextY, panzoom.getScale());
+
+      // Stop at the edges.
+      if (next.x !== nextX) speedX = 0;
+      if (next.y !== nextY) speedY = 0;
+      panzoom.pan(next.x, next.y, { animate: false });
+
+      const decay = MOMENTUM_DECAY ** (elapsed / 16);
+      speedX *= decay;
+      speedY *= decay;
+      momentumFrame = Math.hypot(speedX, speedY) < MOMENTUM_MIN_SPEED ? null : requestAnimationFrame(step);
+    };
+    momentumFrame = requestAnimationFrame(step);
+    return true;
+  };
+
+  /**
    * Spring the image back within the pan limit after a drag.
    */
-  const onDragEnd = () => {
+  const onDragEnd = (event) => {
+    const touch = event.detail.originalEvent?.pointerType === 'touch';
+
     // Wait for the last drag frame to render.
     requestAnimationFrame(() => {
       dragging = false;
-      constrainPan(true);
+      if (!touch || pinched || !startMomentum()) {
+        constrainPan(true);
+      }
     });
+  };
+
+  /**
+   * End the trackpad pinch and keep the image within the pan limit.
+   */
+  const endPinch = () => {
+    clearTimeout(zooming);
+    zooming = null;
+    constrainPan(true);
   };
 
   /**
@@ -230,12 +378,19 @@ import Panzoom from '@panzoom/panzoom';
    */
   const onWheel = (event) => {
     if (!panzoom) return;
+    stopMomentum();
 
     // Zoom trackpad pinches in proportion to the gesture.
     if (event.ctrlKey) {
       event.preventDefault();
-      const scale = panzoom.getScale() * Math.exp(-event.deltaY * PINCH_SPEED);
-      panzoom.zoomToPoint(scale, event, { animate: false }, event);
+      const scale = Math.min(Math.max(panzoom.getScale() * Math.exp(-event.deltaY * PINCH_SPEED), MIN_SCALE), MAX_SCALE);
+      if (scale === panzoom.getScale()) return;
+
+      clearTimeout(zooming);
+      zooming = setTimeout(endPinch, PINCH_END_DELAY);
+      zoomToPoint(scale, event.clientX, event.clientY, event);
+      // End the pinch at the smallest and largest zoom.
+      if (scale === MIN_SCALE || scale === MAX_SCALE) endPinch();
       return;
     }
 
@@ -261,7 +416,8 @@ import Panzoom from '@panzoom/panzoom';
    * Center the zoomed image to the clicked point.
    */
   const onStageClick = (event) => {
-    if (!panzoom || !pointerStart) return;
+    // Let a tap that stops the momentum only stop it.
+    if (!panzoom || !pointerStart || momentumInterrupted) return;
 
     const scale = panzoom.getScale();
     const moved = Math.hypot(event.clientX - pointerStart.x, event.clientY - pointerStart.y);
@@ -309,6 +465,7 @@ import Panzoom from '@panzoom/panzoom';
     if (scale <= MIN_SCALE + SCALE_TOLERANCE) return;
 
     event.preventDefault();
+    stopMomentum();
     panzoom.pan((direction[0] * PAN_STEP) / scale, (direction[1] * PAN_STEP) / scale, {
       animate: !reducedMotion.matches,
       relative: true,
@@ -376,10 +533,15 @@ import Panzoom from '@panzoom/panzoom';
    * Clean up the image viewer and return focus.
    */
   const onClose = () => {
+    stopMomentum();
+    clearTimeout(zooming);
+    zooming = null;
     panzoom?.reset({ animate: false });
     panzoom?.destroy();
     panzoom = null;
     dragging = false;
+    touches.clear();
+    pinchStart = null;
     image.removeAttribute('src');
     fitImage();
     setLoading(false);
@@ -489,12 +651,25 @@ import Panzoom from '@panzoom/panzoom';
     stage.addEventListener('pointerdown', (event) => {
       pointerStart = { x: event.clientX, y: event.clientY };
     });
+    stage.addEventListener('pointerdown', onTouchStart);
+    stage.addEventListener('pointermove', onTouchMove);
+    stage.addEventListener('pointerup', onTouchEnd);
+    stage.addEventListener('pointercancel', onTouchEnd);
     stage.addEventListener('click', onStageClick);
     image.addEventListener('panzoomchange', updateControls);
     // Animate only corrections that follow a button or key press.
     image.addEventListener('panzoomchange', (event) => constrainPan(!event.detail.originalEvent));
     image.addEventListener('panzoomstart', () => {
       dragging = true;
+      momentumInterrupted = momentumFrame !== null;
+      stopMomentum();
+      panSamples = [];
+      if (touches.size <= 1) pinched = false;
+    });
+    image.addEventListener('panzoomchange', ({ detail }) => {
+      if (!dragging) return;
+      panSamples.push({ x: detail.x, y: detail.y, time: performance.now() });
+      panSamples = panSamples.slice(-10);
     });
     image.addEventListener('panzoomend', onDragEnd);
     window.addEventListener('resize', () => {
