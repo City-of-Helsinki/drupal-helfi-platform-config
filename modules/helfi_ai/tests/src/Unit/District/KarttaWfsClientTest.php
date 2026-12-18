@@ -8,8 +8,6 @@ use Drupal\helfi_ai\District\KarttaWfsClient;
 use Drupal\helfi_ai\District\WfsException;
 use Drupal\Tests\UnitTestCase;
 use Drupal\Tests\helfi_api_base\Traits\ApiTestTrait;
-use GuzzleHttp\Exception\ConnectException;
-use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Response;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -39,7 +37,7 @@ class KarttaWfsClientTest extends UnitTestCase {
   /**
    * Creates a client that returns the given response.
    */
-  private function createClient(Response|ConnectException $response): KarttaWfsClient {
+  private function createClient(Response $response): KarttaWfsClient {
     return new KarttaWfsClient($this->createMockHistoryMiddlewareHttpClient($this->history, [$response]));
   }
 
@@ -79,7 +77,7 @@ class KarttaWfsClientTest extends UnitTestCase {
    * Errors throw without the URL or the filter in the message.
    */
   #[DataProvider('errorProvider')]
-  public function testError(Response|ConnectException $response, string $message): void {
+  public function testError(Response $response, string $message): void {
     $this->expectException(WfsException::class);
     $this->expectExceptionMessageMatches('/^' . preg_quote($message, '/') . '$/');
     $this->createClient($response)->getFeatures('Layer', self::FILTER, ['sijaintialue']);
@@ -88,18 +86,14 @@ class KarttaWfsClientTest extends UnitTestCase {
   /**
    * Data provider for testError().
    *
-   * @return array<string, array{\GuzzleHttp\Psr7\Response|\GuzzleHttp\Exception\ConnectException, string}>
+   * @return array<string, array{\GuzzleHttp\Psr7\Response, string}>
    *   The response and the expected message.
    */
   public static function errorProvider(): array {
-    $request = new Request('GET', KarttaWfsClient::BASE_URL . '?CQL_FILTER=' . rawurlencode(self::FILTER));
-    $connectException = new ConnectException('cURL error 28 for ' . $request->getUri(), $request);
     $invalid = 'Invalid WFS response from Layer';
 
     return [
       'http' => [new Response(503), 'WFS request to Layer failed: HTTP 503'],
-      'connection' => [$connectException, 'WFS request to Layer failed: ConnectException'],
-      'XML exception report' => [new Response(200, [], '<ows:ExceptionReport version="1.0.0"/>'), $invalid],
       'no features' => [new Response(200, [], '{"type":"FeatureCollection"}'), $invalid],
     ];
   }

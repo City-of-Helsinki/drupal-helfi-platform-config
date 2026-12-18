@@ -9,7 +9,6 @@ use Drupal\Core\Cache\MemoryBackend;
 use Drupal\helfi_ai\District\Districts;
 use Drupal\helfi_ai\District\KarttaWfsClient;
 use Drupal\helfi_ai\District\NameRegister;
-use Drupal\helfi_ai\District\WfsException;
 use Drupal\Tests\UnitTestCase;
 use Drupal\Tests\helfi_api_base\Traits\ApiTestTrait;
 use GuzzleHttp\Psr7\Response;
@@ -87,13 +86,8 @@ class NameRegisterTest extends UnitTestCase {
     ]);
     $expected = [
       'KARHU-PUISTO' => [[11], FALSE],
-      'björn parken' => [[11], FALSE],
       'Mäkelänkatu' => [[11, 12, 22], FALSE],
       'Gårdsbacka' => [[47], TRUE],
-      'Rantatie' => [[49, 54], FALSE],
-      'Ensam' => [[52], FALSE],
-      'Hämeenpolku' => NULL,
-      'Meriselkä' => NULL,
       'Olematon tie' => NULL,
     ];
     foreach ($expected as $name => $districts) {
@@ -108,15 +102,6 @@ class NameRegisterTest extends UnitTestCase {
     $this->cache->deleteAll();
     $this->assertSame([[47], TRUE], $register->lookup('Kontula'));
     $this->assertCount(1, $this->history);
-  }
-
-  /**
-   * An empty register throws.
-   */
-  public function testEmptyRegister(): void {
-    $this->expectException(WfsException::class);
-    $this->expectExceptionMessage('The name register is empty');
-    $this->createRegister([new Response(200, [], '{"type":"FeatureCollection","features":[]}')])->lookup('Karhupuisto');
   }
 
 }

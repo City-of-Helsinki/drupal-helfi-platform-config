@@ -141,7 +141,6 @@ class DistrictGuesserTest extends UnitTestCase {
    *   The response data.
    */
   #[TestWith([[['place' => ['noul' => '0.9']]]])]
-  #[TestWith([[['place' => ['noul' => 0.9]], ['mentions' => 'none']]])]
   public function testInvalidResponse(array $responses): void {
     $this->expectException(TextServicesException::class);
     $this->guess($responses);

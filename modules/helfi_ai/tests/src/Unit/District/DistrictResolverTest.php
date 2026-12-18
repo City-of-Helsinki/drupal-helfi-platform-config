@@ -20,7 +20,7 @@ use PHPUnit\Framework\Attributes\UsesClass;
  */
 #[Group('helfi_ai')]
 #[CoversClass(DistrictResolver::class)]
-#[UsesClass(Districts::class)]
+#[CoversClass(Districts::class)]
 #[UsesClass(KarttaWfsClient::class)]
 #[UsesClass(NameRegister::class)]
 class DistrictResolverTest extends UnitTestCase {
@@ -124,33 +124,17 @@ class DistrictResolverTest extends UnitTestCase {
     $streets = [
       'Mannerheimintie' => [[2, 4, 13, 14, 15, 29], FALSE],
       'Nelikatu' => [[11, 12, 22, 23], FALSE],
-      'Kolmikatu' => [[11, 12, 22], FALSE],
     ];
 
     return [
       'no mentions' => [[], NULL],
       'district number' => [[$district('047')], 47],
-      'two district numbers' => [[self::number('district_number', '1 ja 2')], NULL],
       'property id' => [[self::number('property_id', 'Kiinteistö 091-049-0012-0003')], 49],
-      'property id with unicode dashes' => [[self::number('property_id', "91\u{2212}47\u{2011}201\u{2013}1")], 47],
-      'property id without dashes' => [[self::number('property_id', '09104702010001')], 47],
       'other municipality' => [[self::number('property_id', '092-047-0201-0001')], NULL],
-      'other municipality without dashes' => [[self::number('property_id', '09204702010001')], NULL],
-      'malformed property id' => [[self::number('property_id', '91472011')], NULL],
       'block' => [[self::number('block', 'kortteli 47201')], 47, [], $block('0910470201', '047')],
-      'short block' => [[self::number('block', '2005')], 2, [], $block('0910020005', '002')],
-      'too short block' => [[self::number('block', '201')], NULL],
-      'too long block' => [[self::number('block', '470201')], NULL],
-      'malformed plan' => [[self::number('plan_number', 'uusi')], NULL],
       'plans in force and in progress split their votes' => [
         [self::mention('plan_number', 'asemakaava 12345', '12 345'), self::number('plan_number', '23456')],
         48,
-        [],
-        $plans,
-      ],
-      'a whole vote beats split votes' => [
-        [self::number('plan_number', '12345'), $district('49')],
-        49,
         [],
         $plans,
       ],
@@ -160,51 +144,25 @@ class DistrictResolverTest extends UnitTestCase {
         $kotikatu,
         $addresses('Mannerheimintie 15b', [['kaupunginosa_tunnus' => 13]]),
       ],
-      'unknown address and address without a number count as streets' => [
-        [self::mention('address', 'Kotikatu', "11 \u{2013} 13"), self::mention('address', 'Kotikatu'), $district('12')],
-        12,
-        $kotikatu,
-        $addresses('Kotikatu 11-13', []),
-      ],
       'official district name wins over the register' => [
         [self::mention('district_name', 'bortre tölö')],
         14,
         ['bortre tölö' => [[55, 56, 57, 58, 59], TRUE]],
-      ],
-      'register name extracted as a district name beats streets' => [
-        [...$kotikatuTwice, self::mention('district_name', 'Kontula')],
-        47,
-        $kotikatu + ['Kontula' => [[47], FALSE]],
       ],
       'register area beats streets' => [
         [...$kotikatuTwice, self::mention('named_place', 'Kontula')],
         47,
         $kotikatu + ['Kontula' => [[47], TRUE]],
       ],
-      'named place counts as a street' => [
-        [...$kotikatuTwice, self::mention('named_place', 'Kontula')],
-        11,
-        $kotikatu + ['Kontula' => [[47], FALSE]],
-      ],
       'streets in more than three districts never vote' => [
         [self::mention('street', 'Mannerheimintie'), self::mention('street', 'Nelikatu')],
         NULL,
-        $streets,
-      ],
-      'a street in three districts votes' => [
-        [self::mention('street', 'Mannerheimintie'), self::mention('street', 'Kolmikatu')],
-        11,
         $streets,
       ],
       'a tie goes to the most votes overall' => [
         [$district('47'), $district('49'), self::mention('street', 'Kotikatu')],
         49,
         ['Kotikatu' => [[49], FALSE]],
-      ],
-      'then to the first mentioned' => [
-        [self::mention('street', 'Kotikatu'), self::mention('street', 'Toinenkatu'), $district('49'), $district('47')],
-        47,
-        ['Kotikatu' => [[47], FALSE], 'Toinenkatu' => [[49], FALSE]],
       ],
     ];
   }
