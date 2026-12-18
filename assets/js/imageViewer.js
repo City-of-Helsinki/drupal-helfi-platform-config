@@ -31,6 +31,12 @@ import Panzoom from '@panzoom/panzoom';
   const MOMENTUM_MIN_SPEED = 0.02;
   // Milliseconds of touch pan movement used to measure the release speed.
   const MOMENTUM_WINDOW = 250;
+  // Share of the screen width a swipe must move to change the image.
+  const SWIPE_DISTANCE = 0.25;
+  // Swipe speed in pixels per millisecond that changes the image.
+  const SWIPE_SPEED = 0.5;
+  // Milliseconds of the image slide animation.
+  const SWIPE_DURATION = 250;
 
   // Skip zoom and pan animations for users who prefer reduced motion.
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -75,6 +81,7 @@ import Panzoom from '@panzoom/panzoom';
   // Touch points on the stage by pointer ID.
   const touches = new Map();
   let pinchStart;
+  let swipe = null;
 
   /**
    * Show or hide the loading spinner.
@@ -198,13 +205,76 @@ import Panzoom from '@panzoom/panzoom';
   };
 
   /**
+   * Slide the image horizontally between two offsets.
+   */
+  const slideImage = (from, to) => {
+    image.style.translate = to ? `${to}px 0` : '';
+    if (reducedMotion.matches) return Promise.resolve();
+
+    return image.animate([{ translate: `${from}px 0` }, { translate: `${to}px 0` }], {
+      duration: SWIPE_DURATION,
+      easing: 'ease-out',
+    }).finished;
+  };
+
+  /**
+   * Move the image with a horizontal swipe.
+   */
+  const moveSwipe = (event) => {
+    const dx = event.clientX - swipe.x;
+    const dy = event.clientY - swipe.y;
+    if (swipe.horizontal === null && Math.hypot(dx, dy) > CLICK_TOLERANCE) {
+      swipe.horizontal = Math.abs(dx) > Math.abs(dy);
+    }
+    if (!swipe.horizontal) return;
+
+    // Resist the swipe past the first and last image.
+    const atEnd = !triggers[current + (dx < 0 ? 1 : -1)];
+    swipe.offset = atEnd ? dx * OVERSCROLL_RESISTANCE : dx;
+    image.style.translate = `${swipe.offset}px 0`;
+  };
+
+  /**
+   * Change the image or slide it back when the swipe ends.
+   */
+  const endSwipe = async (event) => {
+    const { offset } = swipe;
+    const speed = Math.abs(event.clientX - swipe.x) / (performance.now() - swipe.time);
+    swipe = null;
+    if (!offset) return;
+
+    const step = offset < 0 ? 1 : -1;
+    const width = stage.clientWidth;
+    const short = Math.abs(offset) < width * SWIPE_DISTANCE && speed < SWIPE_SPEED;
+    if (event.type === 'pointercancel' || !triggers[current + step] || short) {
+      slideImage(offset, 0);
+      return;
+    }
+
+    await slideImage(offset, -step * width);
+    if (!dialog.open) return;
+
+    navigate(step);
+    slideImage(step * width, 0);
+  };
+
+  /**
    * Store a touch point and the zoom at the start of a pinch.
    */
   const onTouchStart = (event) => {
     if (event.pointerType !== 'touch' || !panzoom) return;
 
     touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+
+    // Swipe between gallery images at 1×.
+    const atMinScale = panzoom.getScale() <= MIN_SCALE + SCALE_TOLERANCE;
+    if (touches.size === 1 && triggers.length > 1 && atMinScale && !image.getAnimations().length) {
+      swipe = { x: event.clientX, y: event.clientY, time: performance.now(), offset: 0, horizontal: null };
+    }
+
     if (touches.size === 2) {
+      if (swipe) slideImage(swipe.offset, 0);
+      swipe = null;
       pinched = true;
       pinchStart = { distance: getTouchDistance(), scale: panzoom.getScale() };
     }
@@ -217,6 +287,10 @@ import Panzoom from '@panzoom/panzoom';
     if (!touches.has(event.pointerId)) return;
 
     touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (swipe) {
+      moveSwipe(event);
+      return;
+    }
     if (touches.size !== 2 || !pinchStart) return;
 
     // Zoom the touch pinch here instead of in Panzoom.
@@ -236,6 +310,7 @@ import Panzoom from '@panzoom/panzoom';
    * Forget a touch point and end the pinch.
    */
   const onTouchEnd = (event) => {
+    if (swipe && touches.has(event.pointerId)) endSwipe(event);
     touches.delete(event.pointerId);
     pinchStart = null;
   };
@@ -545,6 +620,11 @@ import Panzoom from '@panzoom/panzoom';
     dragging = false;
     touches.clear();
     pinchStart = null;
+    swipe = null;
+    for (const animation of image.getAnimations()) {
+      animation.finish();
+    }
+    image.style.removeProperty('translate');
     image.removeAttribute('src');
     fitImage();
     setLoading(false);
