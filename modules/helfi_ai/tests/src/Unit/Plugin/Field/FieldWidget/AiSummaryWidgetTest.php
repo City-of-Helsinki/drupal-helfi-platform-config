@@ -54,7 +54,7 @@ class AiSummaryWidgetTest extends UnitTestCase {
       roles: $core ? [ProjectRoleEnum::Core] : [],
     ));
 
-    $widget = new AiSummaryWidget('ai_summary', [], $fieldDef->reveal(), [], [], $accountProxy->reveal(), new ActiveProjectRoles($environmentResolver->reveal()));
+    $widget = new AiSummaryWidget('ai_summary', [], $fieldDef->reveal(), [], [], $accountProxy->reveal(), new ActiveProjectRoles($environmentResolver->reveal()), $environmentResolver->reveal());
     $widget->setStringTranslation($this->getStringTranslationStub());
     return $widget;
   }
