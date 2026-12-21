@@ -78,7 +78,7 @@ class ToneCheckPrecheck {
    */
   public function isEnabled(): bool {
     if (
-      !$this->projectRoles->hasRole(ProjectRoleEnum::Core) ||
+      !$this->projectRoles->hasRole(ProjectRoleEnum::Core) &&
       $this->environmentResolver->getActiveProject()->getName() !== Project::PAATOKSET
     ) {
       return FALSE;
