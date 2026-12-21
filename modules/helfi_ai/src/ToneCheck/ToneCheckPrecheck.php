@@ -13,6 +13,7 @@ use Drupal\Core\KeyValueStore\KeyValueStoreExpirableInterface;
 use Drupal\helfi_api_base\Environment\ActiveProjectRoles;
 use Drupal\helfi_api_base\Environment\EnvironmentEnum;
 use Drupal\helfi_api_base\Environment\EnvironmentResolverInterface;
+use Drupal\helfi_api_base\Environment\Project;
 use Drupal\helfi_api_base\Environment\ProjectRoleEnum;
 use Drupal\helfi_platform_config\EntityTask\EntityTaskStorage;
 use Drupal\node\NodeInterface;
@@ -76,7 +77,10 @@ class ToneCheckPrecheck {
    * @see \Drupal\helfi_ai\Config\ToneCheckToolbarOverride::isEnabled()
    */
   public function isEnabled(): bool {
-    if (!$this->projectRoles->hasRole(ProjectRoleEnum::Core)) {
+    if (
+      !$this->projectRoles->hasRole(ProjectRoleEnum::Core) ||
+      $this->environmentResolver->getActiveProject()->getName() !== Project::PAATOKSET
+    ) {
       return FALSE;
     }
 
