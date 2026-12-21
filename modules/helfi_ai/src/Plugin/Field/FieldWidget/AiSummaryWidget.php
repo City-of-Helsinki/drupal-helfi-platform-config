@@ -22,6 +22,8 @@ use Drupal\helfi_ai\Ajax\SummaryStreamCommand;
 use Drupal\helfi_ai\PreviewEntityBuilder;
 use Drupal\helfi_ai\Service\TextServicesGenerator;
 use Drupal\helfi_api_base\Environment\ActiveProjectRoles;
+use Drupal\helfi_api_base\Environment\EnvironmentResolverInterface;
+use Drupal\helfi_api_base\Environment\Project;
 use Drupal\helfi_api_base\Environment\ProjectRoleEnum;
 
 /**
@@ -60,6 +62,7 @@ final class AiSummaryWidget extends WidgetBase implements ContainerFactoryPlugin
     array $third_party_settings,
     protected readonly AccountProxyInterface $currentUser,
     protected readonly ActiveProjectRoles $projectRoles,
+    protected readonly EnvironmentResolverInterface $environmentResolver,
   ) {
     parent::__construct($plugin_id, $plugin_definition, $field_definition, $settings, $third_party_settings);
   }
@@ -111,7 +114,8 @@ final class AiSummaryWidget extends WidgetBase implements ContainerFactoryPlugin
     if (!in_array($entity->bundle(), self::BUNDLES[$entity->getEntityTypeId()] ?? [], TRUE)) {
       return FALSE;
     }
-    return $this->projectRoles->hasRole(ProjectRoleEnum::Core);
+    return $this->projectRoles->hasRole(ProjectRoleEnum::Core) ||
+      $this->environmentResolver->getActiveProject()->getName() === Project::PAATOKSET;
   }
 
   /**
