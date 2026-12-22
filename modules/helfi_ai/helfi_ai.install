@@ -7,6 +7,7 @@
 
 declare(strict_types=1);
 
+use Drupal\Core\Entity\Entity\EntityViewDisplay;
 use Drupal\helfi_ai\Hook\ModuleHooks;
 use Drupal\user\Entity\Role;
 
@@ -24,6 +25,19 @@ function helfi_ai_install(bool $is_syncing): void {
     $manager->installFieldStorageDefinition('ai_summary', 'node', 'helfi_ai', $definition);
   }
   _helfi_ai_place_ai_summary_field();
+
+  $fields = [
+    'news_article' => ['field_content', 'field_lead_in'],
+    'news_item' => ['field_content', 'field_lead_in'],
+    'page' => ['field_content', 'field_lead_in', 'field_lower_content'],
+  ];
+
+  // Create missing text converter displays for the AI features.
+  foreach ($fields as $bundle => $bundleFields) {
+    if (!EntityViewDisplay::load("node.$bundle.text_converter")) {
+      helfi_platform_config_set_text_converter_view_display('node', $bundle, $bundleFields);
+    }
+  }
 }
 
 /**

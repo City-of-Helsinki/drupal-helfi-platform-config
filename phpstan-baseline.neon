@@ -4139,12 +4139,6 @@ parameters:
 			path: modules/helfi_recommendations/helfi_recommendations.install
 
 		-
-			message: '#^Function helfi_recommendations_set_text_converter_view_display\(\) has parameter \$fields with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: modules/helfi_recommendations/helfi_recommendations.install
-
-		-
 			message: '#^Function helfi_recommendations_update_10005\(\) has parameter \$sandbox with no type specified\.$#'
 			identifier: missingType.parameter
 			count: 1
