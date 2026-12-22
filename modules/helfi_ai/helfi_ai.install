@@ -23,6 +23,20 @@ function helfi_ai_install(bool $is_syncing): void {
   if ($definition && !$manager->getFieldStorageDefinition('ai_summary', 'node')) {
     $manager->installFieldStorageDefinition('ai_summary', 'node', 'helfi_ai', $definition);
   }
+  _helfi_ai_place_ai_summary_field();
+}
+
+/**
+ * Place the ai_summary field after the lead-in on basic pages.
+ */
+function _helfi_ai_place_ai_summary_field(): void {
+  $entityTypeManager = \Drupal::entityTypeManager();
+
+  // Save the displays so the presave hooks can place the field.
+  foreach (['entity_form_display', 'entity_view_display'] as $displayType) {
+    $display = $entityTypeManager->getStorage($displayType)->load('node.page.default');
+    $display?->removeComponent('ai_summary')->save();
+  }
 }
 
 /**
@@ -80,12 +94,7 @@ function helfi_ai_update_11003(): void {
  * Place the ai_summary field after the lead-in on basic pages.
  */
 function helfi_ai_update_11004(): void {
-  $entityTypeManager = \Drupal::entityTypeManager();
-
-  foreach (['entity_form_display', 'entity_view_display'] as $displayType) {
-    $display = $entityTypeManager->getStorage($displayType)->load('node.page.default');
-    $display?->removeComponent('ai_summary')->save();
-  }
+  _helfi_ai_place_ai_summary_field();
 }
 
 /**
