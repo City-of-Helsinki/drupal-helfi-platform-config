@@ -421,7 +421,7 @@ function helfi_platform_config_preprocess_form_element__helfi_location_autocompl
  *   The entity type.
  * @param string $content_type
  *   The content type.
- * @param array $fields
+ * @param string[] $fields
  *   The fields to set the text converter view display for.
  */
 function helfi_platform_config_set_text_converter_view_display(string $entity_type, string $content_type, array $fields) : void {
