@@ -47,6 +47,8 @@ class ToneCheckNotificationProvider implements EntityNotificationProviderInterfa
     }
     return [
       new EntityNotification(
+        $entity,
+        'tone_check',
         $this->t('Check tone', [], ['context' => 'Helfi AI']),
         $entity->toUrl('edit-form', ['query' => ['helfi_ai' => 'tone_check']]),
       ),
