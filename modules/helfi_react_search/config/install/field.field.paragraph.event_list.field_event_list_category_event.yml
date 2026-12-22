@@ -12,7 +12,7 @@ field_name: field_event_list_category_event
 entity_type: paragraph
 bundle: event_list
 label: 'Event categories'
-description: 'Filter events by category.'
+description: 'Categories can be found on the tapahtumat.hel.fi website.'
 required: false
 translatable: false
 default_value: {  }

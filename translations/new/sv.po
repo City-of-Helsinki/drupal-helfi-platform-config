@@ -39,6 +39,58 @@ msgctxt "Chat widget"
 msgid "Open chat"
 msgstr "Öppna chatten"
 
+msgctxt "Image viewer"
+msgid "Enlarged image"
+msgstr "Förstorad bild"
+
+msgctxt "Image viewer"
+msgid "Hide controls"
+msgstr "Dölj kontroller"
+
+msgctxt "Image viewer"
+msgid "Show controls"
+msgstr "Visa kontroller"
+
+msgctxt "Image viewer"
+msgid "Previous image"
+msgstr "Föregående bild"
+
+msgctxt "Image viewer"
+msgid "Next image"
+msgstr "Nästa bild"
+
+msgctxt "Image viewer"
+msgid "Image @current of @total"
+msgstr "Bild @current av @total"
+
+msgctxt "Image viewer"
+msgid "Zoom out"
+msgstr "Zooma ut"
+
+msgctxt "Image viewer"
+msgid "Zoom in"
+msgstr "Zooma in"
+
+msgctxt "Image viewer"
+msgid "Close"
+msgstr "Stäng"
+
+msgctxt "Image viewer"
+msgid "Loading image"
+msgstr "Laddar bilden"
+
+msgctxt "Image viewer"
+msgid "The image could not be loaded."
+msgstr "Bilden kunde inte laddas."
+
+msgctxt "Image viewer"
+msgid "Image information"
+msgstr "Bildinformation"
+
+msgctxt "Image viewer"
+msgid "Zoom level @level"
+msgstr "Zoomnivå @level"
+
 msgctxt "Location autocomplete"
 msgid "Type @count or more characters for results"
 msgstr "Skriv @count eller fler tecken för att se resultat"

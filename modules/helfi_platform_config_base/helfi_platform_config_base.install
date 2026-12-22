@@ -217,3 +217,15 @@ function helfi_platform_config_base_update_9009() : void {
     \Drupal::service('module_installer')->install(['helfi_paragraphs_contact_search']);
   }
 }
+
+/**
+ * UHF-13973 Enable Helsinki near you paragraph on core instances.
+ */
+function helfi_platform_config_base_update_9010() : void {
+  if (!\Drupal::service(ActiveProjectRoles::class)->hasRole(ProjectRoleEnum::Core)) {
+    return;
+  }
+  if (!\Drupal::moduleHandler()->moduleExists('helfi_paragraphs_helsinki_near_you')) {
+    \Drupal::service('module_installer')->install(['helfi_paragraphs_helsinki_near_you']);
+  }
+}

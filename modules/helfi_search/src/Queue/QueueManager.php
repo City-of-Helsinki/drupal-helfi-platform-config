@@ -15,6 +15,7 @@ use Drupal\helfi_search\DocumentState;
 use Drupal\helfi_search\EmbeddingApiInterface;
 use Drupal\helfi_search\EmbeddingModel;
 use Drupal\helfi_search\MissingConfigurationException;
+use Drupal\helfi_search\Pipeline\RedirectException;
 use Drupal\helfi_search\Pipeline\TextPipeline;
 use Drupal\helfi_search\Queue\DTO\ChunkDiff;
 use Drupal\helfi_search\Queue\DTO\ClaimedDocument;
@@ -203,7 +204,8 @@ class QueueManager {
    * @throws \Drupal\helfi_search\MissingConfigurationException
    *   Embeddings API is not configured. Every claimed document will fail.
    * @throws \Drupal\helfi_search\Queue\QueueException
-   *   The pipeline run failed.
+   *   The pipeline run failed, or the document was skipped because its
+   *   canonical URL redirects.
    */
   public function process(ClaimedDocument $document): void {
     $entity = $this->entityTypeManager
@@ -241,6 +243,10 @@ class QueueManager {
     }
     catch (MissingConfigurationException $e) {
       throw $e;
+    }
+    catch (RedirectException $e) {
+      $this->skipRedirected($translation);
+      throw new QueueException($e->getMessage(), previous: $e);
     }
     catch (\Exception $e) {
       $this->recordFailure($translation);
@@ -314,6 +320,20 @@ class QueueManager {
     if ($changed) {
       $this->trackItemUpdated($entity);
     }
+  }
+
+  /**
+   * Removes the content of a document whose canonical URL redirects.
+   *
+   * @throws \Exception
+   *   Database query fails.
+   */
+  private function skipRedirected(ContentEntityInterface $entity): void {
+    $this->deleteChunks($entity);
+    $this->setState($entity, DocumentState::Skipped, ['markdown' => NULL]);
+
+    // Remove stale vectors from the search index.
+    $this->trackItemUpdated($entity);
   }
 
   /**

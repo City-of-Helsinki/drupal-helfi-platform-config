@@ -1,0 +1,57 @@
+_meta:
+  version: '1.0'
+  entity_type: menu_link_content
+  uuid: 471ff4e5-2b23-4a87-a418-d3c7f7c838f2
+  bundle: menu_link_content
+  default_langcode: en
+  depends:
+    3b444534-9ba6-4fda-a29e-374ba87b5bd1: menu_link_content
+    ab2193f1-26d9-485f-b04b-ee4d71578a77: node
+default:
+  enabled:
+    -
+      value: true
+  title:
+    -
+      value: 'DC: Helsinki near you'
+  menu_name:
+    -
+      value: main
+  link:
+    -
+      target_uuid: ab2193f1-26d9-485f-b04b-ee4d71578a77
+      title: ''
+      options: {  }
+  external:
+    -
+      value: false
+  rediscover:
+    -
+      value: false
+  weight:
+    -
+      value: 0
+  expanded:
+    -
+      value: false
+  parent:
+    -
+      value: 'menu_link_content:3b444534-9ba6-4fda-a29e-374ba87b5bd1'
+  revision_translation_affected:
+    -
+      value: true
+  content_translation_source:
+    -
+      value: und
+  content_translation_outdated:
+    -
+      value: false
+  content_translation_uid:
+    -
+      target_id: 1
+  content_translation_status:
+    -
+      value: true
+  content_translation_created:
+    -
+      value: 1796993327

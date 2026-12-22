@@ -6,10 +6,8 @@ namespace Drupal\helfi_ai\Controller;
 
 use Drupal\Core\DependencyInjection\AutowireTrait;
 use Drupal\Core\DependencyInjection\ContainerInjectionInterface;
-use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\helfi_ai\Service\TextServicesGenerator;
 use Drupal\helfi_ai\ToneCheck\ToneCheckPrecheck;
-use Drupal\node\NodeInterface;
 use Symfony\Component\HttpFoundation\EventStreamResponse;
 use Symfony\Component\HttpFoundation\Exception\BadRequestException;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -25,7 +23,6 @@ final class TextStreamController implements ContainerInjectionInterface {
 
   public function __construct(
     private readonly TextServicesGenerator $generator,
-    private readonly EntityTypeManagerInterface $entityTypeManager,
     private readonly ToneCheckPrecheck $precheck,
   ) {}
 
@@ -33,8 +30,7 @@ final class TextStreamController implements ContainerInjectionInterface {
    * Streams the feature's result as server-sent events.
    *
    * @param \Symfony\Component\HttpFoundation\Request $request
-   *   The request, with a JSON body of {text, langcode} and, for the tone
-   *   check, optionally {entityType, entityId}.
+   *   The request, with a JSON body of {text, langcode}.
    * @param 'tone'|'summary' $feature
    *   The feature, from the route defaults.
    *
@@ -61,40 +57,9 @@ final class TextStreamController implements ContainerInjectionInterface {
     }
 
     if ($feature === 'tone') {
-      $onComplete = $this->getToneCheckCompletion($data, $langcode);
-      return new EventStreamResponse(fn () => $this->generator->streamTone($text, $langcode, $onComplete));
+      return new EventStreamResponse(fn () => $this->generator->streamTone($text, $langcode));
     }
     return new EventStreamResponse(fn () => $this->generator->streamSummary($text, $langcode));
-  }
-
-  /**
-   * Gets the callback that marks the tone check of the posted page done.
-   *
-   * @param array<string, mixed> $data
-   *   The request data.
-   * @param string $langcode
-   *   The language of the checked text.
-   *
-   * @return \Closure|null
-   *   The callback, or NULL if the request has no valid page the user can edit.
-   */
-  private function getToneCheckCompletion(array $data, string $langcode): ?\Closure {
-    $entityId = $data['entityId'] ?? NULL;
-
-    if (($data['entityType'] ?? NULL) !== 'node' || !is_string($entityId)) {
-      return NULL;
-    }
-    $node = $this->entityTypeManager->getStorage('node')->load($entityId);
-
-    if (!$node instanceof NodeInterface || !$node->hasTranslation($langcode) || !$this->precheck->applies($node)) {
-      return NULL;
-    }
-    $translation = $node->getTranslation($langcode);
-
-    if (!$translation->access('update')) {
-      return NULL;
-    }
-    return fn () => $this->precheck->complete($translation);
   }
 
 }

@@ -1,0 +1,29 @@
+uuid: a716b65f-2015-4bb8-9925-16b4ae239384
+langcode: en
+status: true
+dependencies:
+  config:
+    - field.field.paragraph.helsinki_near_you.field_near_you_description
+    - field.field.paragraph.helsinki_near_you.field_near_you_title
+    - paragraphs.paragraphs_type.helsinki_near_you
+id: paragraph.helsinki_near_you.default
+targetEntityType: paragraph
+bundle: helsinki_near_you
+mode: default
+content:
+  field_near_you_description:
+    type: basic_string
+    label: hidden
+    settings: {  }
+    third_party_settings: {  }
+    weight: 1
+    region: content
+  field_near_you_title:
+    type: string
+    label: hidden
+    settings:
+      link_to_entity: false
+    third_party_settings: {  }
+    weight: 0
+    region: content
+hidden: {  }

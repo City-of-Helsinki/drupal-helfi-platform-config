@@ -7,6 +7,7 @@
 
 declare(strict_types=1);
 
+use Drupal\Core\Entity\Entity\EntityViewDisplay;
 use Drupal\helfi_ai\District\DistrictStorage;
 use Drupal\helfi_ai\Hook\ModuleHooks;
 use Drupal\user\Entity\Role;
@@ -53,6 +54,33 @@ function helfi_ai_install(bool $is_syncing): void {
     ->getFieldStorageDefinitions('node')['ai_summary'] ?? NULL;
   if ($definition && !$manager->getFieldStorageDefinition('ai_summary', 'node')) {
     $manager->installFieldStorageDefinition('ai_summary', 'node', 'helfi_ai', $definition);
+  }
+  _helfi_ai_place_ai_summary_field();
+
+  $fields = [
+    'news_article' => ['field_content', 'field_lead_in'],
+    'news_item' => ['field_content', 'field_lead_in'],
+    'page' => ['field_content', 'field_lead_in', 'field_lower_content'],
+  ];
+
+  // Create missing text converter displays for the AI features.
+  foreach ($fields as $bundle => $bundleFields) {
+    if (!EntityViewDisplay::load("node.$bundle.text_converter")) {
+      helfi_platform_config_set_text_converter_view_display('node', $bundle, $bundleFields);
+    }
+  }
+}
+
+/**
+ * Place the ai_summary field after the lead-in on basic pages.
+ */
+function _helfi_ai_place_ai_summary_field(): void {
+  $entityTypeManager = \Drupal::entityTypeManager();
+
+  // Save the displays so the presave hooks can place the field.
+  foreach (['entity_form_display', 'entity_view_display'] as $displayType) {
+    $display = $entityTypeManager->getStorage($displayType)->load('node.page.default');
+    $display?->removeComponent('ai_summary')->save();
   }
 }
 
@@ -111,12 +139,7 @@ function helfi_ai_update_11003(): void {
  * Place the ai_summary field after the lead-in on basic pages.
  */
 function helfi_ai_update_11004(): void {
-  $entityTypeManager = \Drupal::entityTypeManager();
-
-  foreach (['entity_form_display', 'entity_view_display'] as $displayType) {
-    $display = $entityTypeManager->getStorage($displayType)->load('node.page.default');
-    $display?->removeComponent('ai_summary')->save();
-  }
+  _helfi_ai_place_ai_summary_field();
 }
 
 /**

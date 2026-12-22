@@ -12,6 +12,7 @@ use Drupal\Core\Session\AccountProxyInterface;
 use Drupal\helfi_api_base\Environment\ActiveProjectRoles;
 use Drupal\helfi_api_base\Environment\EnvironmentEnum;
 use Drupal\helfi_api_base\Environment\EnvironmentResolverInterface;
+use Drupal\helfi_api_base\Environment\Project;
 use Drupal\helfi_api_base\Environment\ProjectRoleEnum;
 
 /**
@@ -104,7 +105,10 @@ final class ToneCheckToolbarOverride implements ConfigFactoryOverrideInterface {
    * @see \Drupal\helfi_ai\ToneCheck\ToneCheckPrecheck::isEnabled()
    */
   private function isEnabled(): bool {
-    if (!$this->projectRoles->hasRole(ProjectRoleEnum::Core)) {
+    if (
+      !$this->projectRoles->hasRole(ProjectRoleEnum::Core) &&
+      $this->environmentResolver->getActiveProject()->getName() !== Project::PAATOKSET
+    ) {
       return FALSE;
     }
 
