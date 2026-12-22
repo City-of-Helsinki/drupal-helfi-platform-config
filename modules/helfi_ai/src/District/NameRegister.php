@@ -98,7 +98,23 @@ class NameRegister {
       throw new WfsException('The name register is empty');
     }
 
-    $this->index = [];
+    $this->index = $this->buildIndex($rows);
+    $this->cache->set(self::CACHE_ID, $this->index, $this->time->getCurrentTime() + self::CACHE_TTL);
+
+    return $this->index;
+  }
+
+  /**
+   * Builds the name index from the register rows.
+   *
+   * @param list<array<string, mixed>> $rows
+   *   The register rows.
+   *
+   * @return array<string, array{list<int>, bool}>
+   *   Districts and the area flag, keyed by normalized name.
+   */
+  private function buildIndex(array $rows): array {
+    $index = [];
     foreach ($rows as $row) {
       // A category such as "11 KALLIO, 12 ALPPI".
       $category = is_string($row['nimikategoria'] ?? NULL) ? $row['nimikategoria'] : '';
@@ -114,15 +130,13 @@ class NameRegister {
           continue;
         }
         $key = self::normalizeName($row[$field]);
-        [$known, $knownArea] = $this->index[$key] ?? [[], FALSE];
+        [$known, $knownArea] = $index[$key] ?? [[], FALSE];
         $merged = array_values(array_unique([...$known, ...$districts]));
         sort($merged);
-        $this->index[$key] = [$merged, $knownArea || $area];
+        $index[$key] = [$merged, $knownArea || $area];
       }
     }
-    $this->cache->set(self::CACHE_ID, $this->index, $this->time->getCurrentTime() + self::CACHE_TTL);
-
-    return $this->index;
+    return $index;
   }
 
 }
