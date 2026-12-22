@@ -67,9 +67,6 @@ class DistrictInput {
     $queued = 0;
     $langcodes = $langcode === NULL ? array_keys($entity->getTranslationLanguages()) : [$langcode];
     foreach ($langcodes as $code) {
-      if (!$entity->hasTranslation($code)) {
-        continue;
-      }
       $input = $this->build($entity->getTranslation($code));
       $row = $this->storage->get($type, $id, $code);
       // The worker guesses changed text and removes rows that have no text.

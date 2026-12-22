@@ -6,7 +6,6 @@ namespace Drupal\Tests\helfi_ai\Unit\District;
 
 use Drupal\Component\Datetime\TimeInterface;
 use Drupal\Core\Cache\MemoryBackend;
-use Drupal\helfi_ai\District\Districts;
 use Drupal\helfi_ai\District\KarttaWfsClient;
 use Drupal\helfi_ai\District\NameRegister;
 use Drupal\Tests\UnitTestCase;
@@ -14,15 +13,12 @@ use Drupal\Tests\helfi_api_base\Traits\ApiTestTrait;
 use GuzzleHttp\Psr7\Response;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
-use PHPUnit\Framework\Attributes\UsesClass;
 
 /**
  * Tests the name register.
  */
 #[Group('helfi_ai')]
 #[CoversClass(NameRegister::class)]
-#[UsesClass(Districts::class)]
-#[UsesClass(KarttaWfsClient::class)]
 class NameRegisterTest extends UnitTestCase {
 
   use ApiTestTrait;

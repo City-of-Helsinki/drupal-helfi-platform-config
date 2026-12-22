@@ -22,9 +22,6 @@ class DistrictItemList extends FieldItemList {
    */
   protected function computeValue(): void {
     $entity = $this->getEntity();
-    if ($entity->isNew()) {
-      return;
-    }
     // Typed data lists are not services, so there is no injection here.
     $row = \Drupal::service(DistrictStorage::class)
       ->get($entity->getEntityTypeId(), (string) $entity->id(), $entity->language()->getId());

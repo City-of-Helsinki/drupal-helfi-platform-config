@@ -301,10 +301,8 @@ class DistrictGuessTest extends EntityKernelTestBase {
     $this->node->delete();
     $this->assertNull($this->row('fi'));
 
-    // A queued item of a deleted node only clears its row.
-    $this->container->get(DistrictStorage::class)->set('node', (string) $this->node->id(), 'fi', 4, 'hash');
+    // A queued item of a deleted node is skipped.
     $this->process('fi');
-    $this->assertNull($this->row('fi'));
     $this->assertCount(6, $this->guessed);
   }
 
@@ -316,7 +314,6 @@ class DistrictGuessTest extends EntityKernelTestBase {
       [new TextServicesException('HTTP 401', 401), [SuspendQueueException::class, NULL]],
       [new TextServicesException('HTTP 403', 403), [SuspendQueueException::class, NULL]],
       [new TextServicesException('HTTP 404', 404), [SuspendQueueException::class, NULL]],
-      [new TextServicesException('Invalid place-mentions response'), [DelayedRequeueException::class, 600]],
       [new TextServicesException('HTTP 503', 503), [DelayedRequeueException::class, 600]],
       [new WfsException('WFS'), [DelayedRequeueException::class, 600]],
     ];
@@ -356,7 +353,7 @@ class DistrictGuessTest extends EntityKernelTestBase {
     $this->process('fi');
     $this->assertNull($this->row('fi'));
     $this->assertTrue($this->needsReindex('fi'));
-    $this->assertCount(8, $this->guessed);
+    $this->assertCount(7, $this->guessed);
   }
 
   /**

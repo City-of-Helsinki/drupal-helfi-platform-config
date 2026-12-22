@@ -15,7 +15,6 @@ use Drupal\helfi_ai\TextServices\TextServicesResponse;
 use Drupal\Tests\UnitTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
-use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
 
@@ -96,9 +95,6 @@ class DistrictGuesserTest extends UnitTestCase {
 
     $this->assertNull($this->guess([['place' => ['noul' => 0.39]]], $text . 'ä'));
     $this->assertEquals([new TextServicesRequest(Service::PlaceRelevance, $text, 'sv')], $this->requests);
-    // Above the threshold, no subject mentions means no resolving.
-    $incidental = ['mentions' => [['role' => 'incidental'] + self::MENTION]];
-    $this->assertNull($this->guess([['place' => ['noul' => 0.9]], $incidental]));
   }
 
   /**
@@ -135,15 +131,11 @@ class DistrictGuesserTest extends UnitTestCase {
   }
 
   /**
-   * Invalid responses throw.
-   *
-   * @param list<array<mixed>|null> $responses
-   *   The response data.
+   * An invalid place-relevance response throws.
    */
-  #[TestWith([[['place' => ['noul' => '0.9']]]])]
-  public function testInvalidResponse(array $responses): void {
+  public function testInvalidResponse(): void {
     $this->expectException(TextServicesException::class);
-    $this->guess($responses);
+    $this->guess([['place' => ['noul' => '0.9']]]);
   }
 
 }

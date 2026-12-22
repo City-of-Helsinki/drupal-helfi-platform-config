@@ -74,7 +74,6 @@ final class DistrictGuessQueueWorker extends QueueWorkerBase implements Containe
 
     $translation = $this->load($type, $id, $langcode);
     if (!$translation) {
-      $this->storage->delete($type, $id, $langcode);
       return;
     }
     $input = $this->input->build($translation);

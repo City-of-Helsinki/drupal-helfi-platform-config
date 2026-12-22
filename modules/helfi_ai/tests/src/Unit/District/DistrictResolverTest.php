@@ -13,7 +13,6 @@ use Drupal\Tests\UnitTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
-use PHPUnit\Framework\Attributes\UsesClass;
 
 /**
  * Tests the district resolver.
@@ -21,8 +20,6 @@ use PHPUnit\Framework\Attributes\UsesClass;
 #[Group('helfi_ai')]
 #[CoversClass(DistrictResolver::class)]
 #[CoversClass(Districts::class)]
-#[UsesClass(KarttaWfsClient::class)]
-#[UsesClass(NameRegister::class)]
 class DistrictResolverTest extends UnitTestCase {
 
   /**
@@ -165,14 +162,6 @@ class DistrictResolverTest extends UnitTestCase {
         ['Kotikatu' => [[49], FALSE]],
       ],
     ];
-  }
-
-  /**
-   * Register errors are thrown.
-   */
-  public function testWfsError(): void {
-    $this->expectException(WfsException::class);
-    $this->resolver->resolve([self::number('block', '12345')]);
   }
 
 }

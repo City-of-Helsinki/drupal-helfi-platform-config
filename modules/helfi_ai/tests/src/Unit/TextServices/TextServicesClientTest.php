@@ -19,7 +19,6 @@ use GuzzleHttp\Psr7\Utils;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\TestWith;
-use PHPUnit\Framework\Attributes\UsesClass;
 
 /**
  * Tests the Helfi Text Services client.
@@ -27,8 +26,6 @@ use PHPUnit\Framework\Attributes\UsesClass;
 #[Group('helfi_ai')]
 #[CoversClass(TextServicesClient::class)]
 #[CoversClass(TextServicesResponse::class)]
-#[CoversClass(Service::class)]
-#[UsesClass(TextServicesRequest::class)]
 class TextServicesClientTest extends UnitTestCase {
 
   use ApiTestTrait;
