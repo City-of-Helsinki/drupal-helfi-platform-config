@@ -5,9 +5,7 @@ declare(strict_types=1);
 namespace Drupal\helfi_ai\District;
 
 use Drupal\Core\Entity\ContentEntityInterface;
-use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Queue\QueueFactory;
-use Drupal\Core\Session\AnonymousUserSession;
 use Drupal\helfi_ai\Event\DistrictGuessInputEvent;
 use Drupal\helfi_ai\Plugin\QueueWorker\DistrictGuessQueueWorker;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
@@ -18,7 +16,6 @@ use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 class DistrictInput {
 
   public function __construct(
-    private readonly EntityTypeManagerInterface $entityTypeManager,
     private readonly EventDispatcherInterface $eventDispatcher,
     private readonly QueueFactory $queueFactory,
     private readonly DistrictStorage $storage,
@@ -34,9 +31,6 @@ class DistrictInput {
    *   The text and its hash, or NULL when the translation is not guessed.
    */
   public function build(ContentEntityInterface $translation): ?array {
-    if (!$translation->access('view', new AnonymousUserSession())) {
-      return NULL;
-    }
     $event = $this->eventDispatcher->dispatch(new DistrictGuessInputEvent($translation));
     $text = trim((string) $event->text);
 
@@ -61,8 +55,6 @@ class DistrictInput {
     }
     $type = $entity->getEntityTypeId();
     $id = (string) $entity->id();
-    // Access may have changed in this request, e.g. by publishing.
-    $this->entityTypeManager->getAccessControlHandler($type)->resetCache();
 
     $queued = 0;
     $langcodes = $langcode === NULL ? array_keys($entity->getTranslationLanguages()) : [$langcode];

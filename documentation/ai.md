@@ -83,13 +83,13 @@ Nothing is guessed until a module subscribes to `\Drupal\helfi_ai\Event\District
 ```php
 public function onInput(DistrictGuessInputEvent $event): void {
   $node = $event->entity;
-  if ($node->bundle() === 'article') {
+  if ($node->bundle() === 'article' && $node->isPublished()) {
     $event->text = $node->label() . "\n\n" . strip_tags((string) $node->get('body')->value);
   }
 }
 ```
 
-The subscriber runs on every node save, and only for translations anonymous users can view. Reading field values does not check access, so leave out parts the public does not see. No text means no guess and removes an earlier one.
+The subscriber runs on every node save and decides what is guessed, e.g. only published content as above. Reading field values does not check access, so leave out parts that must not be sent to Text Services. No text means no guess and removes an earlier one.
 
 ### Running the queue
 

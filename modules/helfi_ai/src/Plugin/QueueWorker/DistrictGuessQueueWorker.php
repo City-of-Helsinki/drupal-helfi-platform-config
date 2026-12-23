@@ -140,10 +140,9 @@ final class DistrictGuessQueueWorker extends QueueWorkerBase implements Containe
    *   The translation, or NULL if it no longer exists.
    */
   private function load(string $type, string $id, string $langcode): ?ContentEntityInterface {
-    // The runner is long-lived: referenced entities and access results may
-    // have changed since they were cached.
+    // The runner is long-lived: referenced entities may have changed since
+    // they were cached.
     $this->memoryCache->deleteAll();
-    $this->entityTypeManager->getAccessControlHandler($type)->resetCache();
 
     $entity = $this->entityTypeManager->getStorage($type)->load($id);
     if (!$entity instanceof ContentEntityInterface || !$entity->hasTranslation($langcode)) {

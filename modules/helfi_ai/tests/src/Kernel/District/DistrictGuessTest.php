@@ -25,8 +25,6 @@ use Drupal\node\Entity\NodeType;
 use Drupal\node\NodeInterface;
 use Drupal\search_api\Entity\Index;
 use Drupal\search_api\Entity\Server;
-use Drupal\user\Entity\Role;
-use Drupal\user\RoleInterface;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -77,7 +75,7 @@ class DistrictGuessTest extends EntityKernelTestBase {
   private array $guessed = [];
 
   /**
-   * The input listener that guesses pages from their title.
+   * The input listener that guesses published pages from their title.
    *
    * @var \Closure(\Drupal\helfi_ai\Event\DistrictGuessInputEvent): void
    */
@@ -110,9 +108,6 @@ class DistrictGuessTest extends EntityKernelTestBase {
     ConfigurableLanguage::createFromLangcode('fi')->save();
     ConfigurableLanguage::createFromLangcode('sv')->save();
     NodeType::create(['type' => 'page', 'name' => 'Page'])->save();
-    Role::create(['id' => RoleInterface::ANONYMOUS_ID, 'label' => 'Anonymous'])
-      ->grantPermission('access content')
-      ->save();
     Server::create(['id' => 'server', 'name' => 'Server', 'backend' => 'search_api_test'])->save();
     Index::create([
       'id' => 'index',
@@ -124,8 +119,9 @@ class DistrictGuessTest extends EntityKernelTestBase {
     ])->save();
 
     $this->listener = function (DistrictGuessInputEvent $event): void {
-      if ($event->entity->bundle() === 'page') {
-        $event->text = (string) $event->entity->label();
+      $entity = $event->entity;
+      if ($entity->bundle() === 'page' && $entity instanceof NodeInterface && $entity->isPublished()) {
+        $event->text = (string) $entity->label();
       }
     };
     $this->container->get('event_dispatcher')->addListener(DistrictGuessInputEvent::class, $this->listener);
@@ -307,7 +303,7 @@ class DistrictGuessTest extends EntityKernelTestBase {
   }
 
   /**
-   * Errors suspend, delay or drop the item; hidden content is not guessed.
+   * Errors suspend, delay or drop the item; losing the text clears the row.
    */
   public function testErrors(): void {
     $cases = [
@@ -342,12 +338,14 @@ class DistrictGuessTest extends EntityKernelTestBase {
     }
     $this->process('fi');
 
-    // Unpublishing queues the translation so that the worker clears its row.
+    // Unpublishing queues fi so that the worker clears its row; sv is still
+    // published and has never been guessed.
     $storage->set('node', (string) $this->node->id(), 'fi', 4, 'hash');
     $this->claimQueued();
     $this->node->setUnpublished()->save();
     $this->assertSame([
       ['entity_type' => 'node', 'entity_id' => (string) $this->node->id(), 'langcode' => 'fi'],
+      ['entity_type' => 'node', 'entity_id' => (string) $this->node->id(), 'langcode' => 'sv'],
     ], $this->claimQueued());
     $this->setIndexed();
     $this->process('fi');
