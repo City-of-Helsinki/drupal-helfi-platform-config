@@ -19,22 +19,6 @@ final readonly class EntityNotification {
    */
   public string $identifier;
 
-  /**
-   * Constructs a new instance.
-   *
-   * @param \Drupal\Core\Entity\ContentEntityInterface $entity,
-   *   The entity.
-   * @param string $type
-   *   The notification type.
-   * @param \Drupal\Core\StringTranslation\TranslatableMarkup|string $label
-   *   The link text.
-   * @param \Drupal\Core\Url $url
-   *   The link URL. Classes for the link can be set in the 'attributes'
-   *   option.
-   * @param string|null $icon
-   *   The hdbt icon shown before the link, or NULL to show none, for example
-   *   when a link class provides its own icon.
-   */
   public function __construct(
     ContentEntityInterface $entity,
     string $type,
@@ -48,7 +32,7 @@ final readonly class EntityNotification {
       $entity->id(),
       $entity->language()->getId(),
       $changed,
-      $type
+      $type,
     ]);
   }
 
