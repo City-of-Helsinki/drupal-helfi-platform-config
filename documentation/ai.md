@@ -1,6 +1,6 @@
 # AI
 
-The `helfi_ai` module's tone check, AI summary and SEO title suggestions use the [Helfi Text Services](#helfi-text-services) API at `https://helfi-text-services.azurewebsites.net/api` (`TextServicesClient::BASE_URL`).
+The `helfi_ai` module's tone check, AI summary, SEO title suggestions and district guess use the [Helfi Text Services](#helfi-text-services) API at `https://helfi-text-services.azurewebsites.net/api` (`TextServicesClient::BASE_URL`).
 
 ## Helfi Text Services
 
@@ -11,8 +11,8 @@ Helfi Text Services is the city's own text processing API. Its prompts, models a
 | Tone of voice | `v1/tone-of-voice` | Tone check |
 | Summarization | `v1/summarization` | AI summary |
 | SEO title suggestions | `v1/seo-title-suggestions` | SEO title suggestions |
-
-Every request sends the content's language as `content_language`, so the response is in the same language as the content.
+| Place relevance (Decision service) | `dev/place-relevance` | District guess |
+| Place mentions | `dev/place-mentions` | District guess |
 
 Structured results are requested with `response_format: json_structure` and a JSON schema; the API returns the validated object in `data` (`TextServicesResponse::$data`), and plain text in `text`.
 
@@ -67,3 +67,40 @@ The `helfi_ai` module adds an AI **Suggest a title** button next to the node tit
 | Content types | `helfi_ai.settings:seo_title_bundles` (defaults to `page`) |
 
 The content types offering the button are read from configuration, so an instance can adjust them by overriding `seo_title_bundles` — no code change required.
+
+## District guess
+
+The `helfi_ai` module can guess which Helsinki district (kaupunginosa, 1–59) a node translation concerns. The guess runs in a background queue and is stored in the table `helfi_ai_district`; the node is never saved.
+
+1. `dev/place-relevance` gives the probability that the text concerns a specific place. Below 0.4 (`DistrictGuesser::THRESHOLD`) there is no district.
+2. `dev/place-mentions` lists the places the text mentions: addresses, streets, blocks, property IDs, detailed plans, district names and named places.
+3. The districts of those places are looked up from the city's registers on `kartta.hel.fi`, and one district is elected from them. The AI never picks the district itself.
+
+### Opting in
+
+Nothing is guessed until a module subscribes to `\Drupal\helfi_ai\Event\DistrictGuessInputEvent` and sets the text. For example, to guess only articles:
+
+```php
+public function onInput(DistrictGuessInputEvent $event): void {
+  $node = $event->entity;
+  if ($node->bundle() === 'article' && $node->isPublished()) {
+    $event->text = $node->label() . "\n\n" . strip_tags((string) $node->get('body')->value);
+  }
+}
+```
+
+The subscriber runs on every node save and decides what is guessed, e.g. only published content as above. Reading field values does not check access, so leave out parts that must not be sent to Text Services. No text means no guess and removes an earlier one.
+
+### Running the queue
+
+Saving a node queues (`helfi_ai_district_guess`) the translations whose text or `DistrictGuesser::VERSION` changed since the last guess, and those that lost their text, whose district is then removed. A guess can take up to a minute, so the queue is not run by cron: run `drush queue:run helfi_ai_district_guess --lease-time=600` in a loop script like the other queue scripts in `docker/openshift/crons/`.
+
+Failures are logged as warnings. HTTP 401/403/404 suspend the run, errors caused by the text (HTTP 400/413/422) store no district until the text changes, and other errors retry the item after 10 minutes.
+
+### Reading the result
+
+`$node->get('district')->value` gives the district number of that translation, or NULL. Field access is denied, so the field is not on forms, JSON:API or Views. To search by district, add the node property `district` (integer) to a Search API index; a changed guess marks the translation for reindexing. Guesses can be wrong, so present them as such, e.g. "probably concerns …".
+
+### Drush
+
+`drush helfi:ai:district-guess` queues the node translations whose guess is missing or outdated, e.g. for a backfill: `--bundle=article,page`, `--langcode=fi`. It applies the same rule as saving, so running it again queues only what changed.

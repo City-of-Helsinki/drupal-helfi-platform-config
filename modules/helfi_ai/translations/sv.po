@@ -156,3 +156,7 @@ msgstr[1] "Tonlägeskontrollen ändrade @count texter. Spara sidan för att beh�
 msgctxt "Helfi AI"
 msgid "The tone check made no changes to the content."
 msgstr "Tonlägeskontrollen gjorde inga ändringar i innehållet."
+
+msgctxt "Helfi AI"
+msgid "District"
+msgstr "Stadsdel"

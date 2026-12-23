@@ -1,0 +1,167 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Drupal\Tests\helfi_ai\Unit\District;
+
+use Drupal\helfi_ai\District\DistrictResolver;
+use Drupal\helfi_ai\District\Districts;
+use Drupal\helfi_ai\District\KarttaWfsClient;
+use Drupal\helfi_ai\District\NameRegister;
+use Drupal\helfi_ai\District\WfsException;
+use Drupal\Tests\UnitTestCase;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
+
+/**
+ * Tests the district resolver.
+ */
+#[Group('helfi_ai')]
+#[CoversClass(DistrictResolver::class)]
+#[CoversClass(Districts::class)]
+class DistrictResolverTest extends UnitTestCase {
+
+  /**
+   * WFS rows by layer and CQL filter; other requests fail.
+   *
+   * @var array<string, array<string, list<array<string, mixed>>>>
+   */
+  private array $features = [];
+
+  /**
+   * Name register entries by name: [districts, is area].
+   *
+   * @var array<string, array{list<int>, bool}>
+   */
+  private array $names = [];
+
+  /**
+   * The resolver under test.
+   */
+  private DistrictResolver $resolver;
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function setUp(): void {
+    parent::setUp();
+
+    $wfs = $this->createMock(KarttaWfsClient::class);
+    $wfs->method('getFeatures')->willReturnCallback(fn (string $layer, string $filter): array =>
+      $this->features[$layer][$filter] ?? throw new WfsException("Unexpected request to $layer: $filter"));
+    $names = $this->createMock(NameRegister::class);
+    $names->method('lookup')->willReturnCallback(fn (string $name): ?array => $this->names[$name] ?? NULL);
+
+    $this->resolver = new DistrictResolver($wfs, $names);
+  }
+
+  /**
+   * Creates a mention.
+   *
+   * @return array{base_form: string, type: string, number: string|null}
+   *   The mention.
+   */
+  private static function mention(string $type, string $value, ?string $number = NULL): array {
+    return ['base_form' => $value, 'type' => $type, 'number' => $number];
+  }
+
+  /**
+   * Creates a mention of a number type.
+   *
+   * @return array{base_form: string, type: string, number: string|null}
+   *   The mention.
+   */
+  private static function number(string $type, string $value): array {
+    return self::mention($type, $value, $value);
+  }
+
+  /**
+   * Mentions resolve to the district with the most votes.
+   *
+   * @param list<array{base_form: string, type: string, number: string|null}> $mentions
+   *   The mentions.
+   * @param int|null $expected
+   *   The expected district.
+   * @param array<string, array{list<int>, bool}> $names
+   *   The name register entries.
+   * @param array<string, array<string, list<array<string, mixed>>>> $features
+   *   The WFS rows; every request must be listed.
+   */
+  #[DataProvider('resolveProvider')]
+  public function testResolve(array $mentions, ?int $expected, array $names = [], array $features = []): void {
+    $this->names = $names;
+    $this->features = $features;
+
+    $this->assertSame($expected, $this->resolver->resolve($mentions));
+  }
+
+  /**
+   * Data provider for testResolve().
+   *
+   * @return array<string, array<mixed>>
+   *   The mentions, the expected district, the names and the WFS rows.
+   */
+  public static function resolveProvider(): array {
+    $block = fn (string $id, string $district) => ['Helsingin_korttelit' => ["korttelitunnus = '$id'" => [['sijaintialue' => $district]]]];
+    $plans = [
+      'Kaavahakemisto_alue_kaava_voimassa' => [
+        "kaavatunnus = '12345'" => [['sijaintialue' => '047,048']],
+        "kaavatunnus = '23456'" => [['sijaintialue' => '049']],
+      ],
+      'Kaavahakemisto_alue_kaava_vireilla' => [
+        "kaavatunnus = '12345'" => [],
+        "kaavatunnus = '23456'" => [['sijaintialue' => '048'], ['sijaintialue' => 'Ei tiedossa']],
+      ],
+    ];
+    $addresses = fn (string $address, array $rows) => ['Osoiteluettelo_piste_rekisteritiedot' => ["katuosoite = '$address' OR adress = '$address'" => $rows]];
+    $kotikatu = ['Kotikatu' => [[11], FALSE]];
+    $kotikatuTwice = [self::mention('street', 'Kotikatu'), self::mention('street', 'Kotikatu')];
+    $district = fn (string $value) => self::number('district_number', $value);
+    $streets = [
+      'Mannerheimintie' => [[2, 4, 13, 14, 15, 29], FALSE],
+      'Nelikatu' => [[11, 12, 22, 23], FALSE],
+    ];
+
+    return [
+      'no mentions' => [[], NULL],
+      'district number' => [[$district('047')], 47],
+      'property id' => [[self::number('property_id', 'Kiinteistö 091-049-0012-0003')], 49],
+      'other municipality' => [[self::number('property_id', '092-047-0201-0001')], NULL],
+      'block' => [[self::number('block', 'kortteli 47201')], 47, [], $block('0910470201', '047')],
+      'plans in force and in progress split their votes' => [
+        [self::mention('plan_number', 'asemakaava 12345', '12 345'), self::number('plan_number', '23456')],
+        48,
+        [],
+        $plans,
+      ],
+      'address with a normalized number is specific' => [
+        [...$kotikatuTwice, self::mention('address', 'Mannerheimintie', '15 B')],
+        13,
+        $kotikatu,
+        $addresses('Mannerheimintie 15b', [['kaupunginosa_tunnus' => 13]]),
+      ],
+      'official district name wins over the register' => [
+        [self::mention('district_name', 'bortre tölö')],
+        14,
+        ['bortre tölö' => [[55, 56, 57, 58, 59], TRUE]],
+      ],
+      'register area beats streets' => [
+        [...$kotikatuTwice, self::mention('named_place', 'Kontula')],
+        47,
+        $kotikatu + ['Kontula' => [[47], TRUE]],
+      ],
+      'streets in more than three districts never vote' => [
+        [self::mention('street', 'Mannerheimintie'), self::mention('street', 'Nelikatu')],
+        NULL,
+        $streets,
+      ],
+      'a tie goes to the most votes overall' => [
+        [$district('47'), $district('49'), self::mention('street', 'Kotikatu')],
+        49,
+        ['Kotikatu' => [[49], FALSE]],
+      ],
+    ];
+  }
+
+}

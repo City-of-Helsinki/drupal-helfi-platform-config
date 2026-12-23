@@ -8,8 +8,39 @@
 declare(strict_types=1);
 
 use Drupal\Core\Entity\Entity\EntityViewDisplay;
+use Drupal\helfi_ai\District\DistrictStorage;
 use Drupal\helfi_ai\Hook\ModuleHooks;
 use Drupal\user\Entity\Role;
+
+/**
+ * Implements hook_schema().
+ *
+ * @phpstan-return array<string, array<string, mixed>>
+ */
+function helfi_ai_schema(): array {
+  return [
+    DistrictStorage::TABLE => [
+      'description' => 'Guessed Helsinki districts of entity translations.',
+      'fields' => [
+        'entity_type' => ['type' => 'varchar_ascii', 'length' => 32, 'not null' => TRUE],
+        'entity_id' => ['type' => 'varchar_ascii', 'length' => 128, 'not null' => TRUE],
+        'langcode' => ['type' => 'varchar_ascii', 'length' => 12, 'not null' => TRUE],
+        'district' => [
+          'type' => 'int',
+          'size' => 'small',
+          'description' => 'The district number, or NULL when the text concerns none.',
+        ],
+        'hash' => [
+          'type' => 'varchar_ascii',
+          'length' => 64,
+          'not null' => TRUE,
+          'description' => 'SHA-256 of the text and DistrictGuesser::VERSION.',
+        ],
+      ],
+      'primary key' => ['entity_type', 'entity_id', 'langcode'],
+    ],
+  ];
+}
 
 /**
  * Implements hook_install().
@@ -153,4 +184,11 @@ function helfi_ai_update_11007(): void {
   \Drupal::configFactory()->getEditable('helfi_ai.settings')
     ->clear('enable_seo_title')
     ->save();
+}
+
+/**
+ * UHF-13883: Create the district guess table.
+ */
+function helfi_ai_update_11008(): void {
+  \Drupal::database()->schema()->createTable(DistrictStorage::TABLE, helfi_ai_schema()[DistrictStorage::TABLE]);
 }

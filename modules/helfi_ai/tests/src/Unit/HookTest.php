@@ -9,8 +9,10 @@ use Drupal\Core\Entity\Display\EntityViewDisplayInterface;
 use Drupal\Core\Entity\EntityTypeInterface;
 use Drupal\Core\Field\BaseFieldDefinition;
 use Drupal\Core\Field\FieldTypePluginManagerInterface;
+use Drupal\helfi_ai\Field\AiSummaryFieldDefinition;
 use Drupal\helfi_ai\Hook\EntityHooks;
 use Drupal\Tests\UnitTestCase;
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 use Prophecy\Argument;
 use Prophecy\Prophecy\ObjectProphecy;
@@ -20,6 +22,8 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  * Tests entity hooks for helfi_ai module.
  */
 #[Group('helfi_ai')]
+#[CoversClass(EntityHooks::class)]
+#[CoversClass(AiSummaryFieldDefinition::class)]
 class HookTest extends UnitTestCase {
 
   /**
@@ -60,7 +64,7 @@ class HookTest extends UnitTestCase {
    * @param string $id
    *   The display id.
    *
-   * @return \Prophecy\Prophecy\ObjectProphecy<EntityFormDisplayInterface>
+   * @return \Prophecy\Prophecy\ObjectProphecy<\Drupal\Core\Entity\Display\EntityFormDisplayInterface>
    *   The form display.
    */
   private function prophesizeFormDisplay(string $id): ObjectProphecy {
@@ -78,7 +82,7 @@ class HookTest extends UnitTestCase {
    * @param string $id
    *   The display id.
    *
-   * @return \Prophecy\Prophecy\ObjectProphecy<EntityViewDisplayInterface>
+   * @return \Prophecy\Prophecy\ObjectProphecy<\Drupal\Core\Entity\Display\EntityViewDisplayInterface>
    *   The view display.
    */
   private function prophesizeViewDisplay(string $id): ObjectProphecy {
@@ -104,7 +108,7 @@ class HookTest extends UnitTestCase {
   }
 
   /**
-   * Test that the hook adds the ai_summary base field to node entities.
+   * Test that the hook adds the ai_summary and district base fields to nodes.
    */
   public function testReturnsFieldDefinitionForNodeEntityType(): void {
     $this->setUpFieldTypeContainer();
@@ -120,10 +124,13 @@ class HookTest extends UnitTestCase {
     $this->assertInstanceOf(BaseFieldDefinition::class, $result['ai_summary']);
     $this->assertTrue($result['ai_summary']->isRevisionable());
     $this->assertTrue($result['ai_summary']->isTranslatable());
+
+    $this->assertSame('integer', $result['district']->getType());
+    $this->assertTrue($result['district']->isReadOnly());
   }
 
   /**
-   * Test that the hook adds the ai_summary base field to tpr_service entities.
+   * Tests that tpr_service entities get ai_summary but not district.
    */
   public function testReturnsFieldDefinitionForTprServiceEntityType(): void {
     $this->setUpFieldTypeContainer();
@@ -137,6 +144,7 @@ class HookTest extends UnitTestCase {
 
     $this->assertArrayHasKey('ai_summary', $result);
     $this->assertInstanceOf(BaseFieldDefinition::class, $result['ai_summary']);
+    $this->assertArrayNotHasKey('district', $result);
   }
 
   /**
