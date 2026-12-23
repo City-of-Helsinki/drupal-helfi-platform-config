@@ -16,7 +16,8 @@
       "glob": "^14.0.2, dependency of ckeditor5-dev-utils and ckeditor5-dev-translations",
       "minimatch": ">=11.0.9, dependency of ckeditor5-dev-utils",
       "serialize-javascript": "^7.0.3, dependency of ckeditor5-dev-translations",
-      "simple-git": "^4.0.2, dependency of ckeditor5-dev-utils"
+      "simple-git": "^4.0.2, dependency of ckeditor5-dev-utils",
+      "tar": "^8.0.2, dependency of node-gyp and pacote"
     }
   ],
   "overrides": {
@@ -24,16 +25,17 @@
     "glob": "^14.0.2",
     "minimatch": "^11.0.9",
     "serialize-javascript": "^7.0.3",
-    "simple-git": "^4.0.2"
+    "simple-git": "^4.0.2",
+    "tar": "^8.0.2"
   },
   "dependencies": {
     "@biomejs/biome": "^2.5.6",
-    "@ckeditor/ckeditor5-core": "^47.7.4",
-    "@ckeditor/ckeditor5-dev-translations": "^53.4.0",
+    "@ckeditor/ckeditor5-core": "^47.7.7",
+    "@ckeditor/ckeditor5-dev-translations": "^55.6.3",
     "@ckeditor/ckeditor5-dev-utils": "^62.5.0",
-    "@ckeditor/ckeditor5-icons": "^47.7.4",
+    "@ckeditor/ckeditor5-icons": "^47.7.7",
     "@nuxt/friendly-errors-webpack-plugin": "^2.5.1",
-    "ckeditor5": "^47.7.4",
+    "ckeditor5": "^47.7.7",
     "css-loader": "^6.8.1",
     "raw-loader": "^4.0.2",
     "terser-webpack-plugin": "^5.3.3",
