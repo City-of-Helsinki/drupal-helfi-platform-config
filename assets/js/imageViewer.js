@@ -237,7 +237,19 @@ import Panzoom from '@panzoom/panzoom';
   /**
    * Change the image or slide it back when the swipe ends.
    */
-  const endSwipe = async (event) => {
+  /**
+   * Slide the current image out and the next one in.
+   */
+  const slideToImage = async (step, offset = 0) => {
+    const width = stage.clientWidth;
+    await slideImage(offset, -step * width);
+    if (!dialog.open) return;
+
+    navigate(step);
+    slideImage(step * width, 0);
+  };
+
+  const endSwipe = (event) => {
     const { offset } = swipe;
     const speed = Math.abs(event.clientX - swipe.x) / (performance.now() - swipe.time);
     swipe = null;
@@ -251,11 +263,7 @@ import Panzoom from '@panzoom/panzoom';
       return;
     }
 
-    await slideImage(offset, -step * width);
-    if (!dialog.open) return;
-
-    navigate(step);
-    slideImage(step * width, 0);
+    slideToImage(step, offset);
   };
 
   /**
@@ -540,7 +548,15 @@ import Panzoom from '@panzoom/panzoom';
     if (!direction || !panzoom) return;
 
     const scale = panzoom.getScale();
-    if (scale <= MIN_SCALE + SCALE_TOLERANCE) return;
+    if (scale <= MIN_SCALE + SCALE_TOLERANCE) {
+      // Change the gallery image with the left and right arrows at 1×.
+      const step = direction[0] * -1;
+      if (!step || !triggers[current + step]) return;
+
+      event.preventDefault();
+      if (!image.getAnimations().length) slideToImage(step);
+      return;
+    }
 
     event.preventDefault();
     stopMomentum();
