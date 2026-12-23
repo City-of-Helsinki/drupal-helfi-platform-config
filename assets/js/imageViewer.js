@@ -238,13 +238,15 @@ import Panzoom from '@panzoom/panzoom';
    * Slide the current image out and the next one in.
    */
   const slideToImage = async (step, offset = 0) => {
-    const start = current;
-    const width = stage.clientWidth;
-    await slideImage(offset, -step * width);
-    if (!dialog.open || current !== start) {
-      image.style.removeProperty('translate');
+    if (image.getAnimations().length) return;
+    if (panzoom.getScale() > MIN_SCALE + SCALE_TOLERANCE) {
+      navigate(step);
       return;
     }
+
+    const width = stage.clientWidth;
+    await slideImage(offset, -step * width);
+    if (!dialog.open) return;
 
     navigate(step);
     slideImage(step * width, 0);
@@ -558,7 +560,7 @@ import Panzoom from '@panzoom/panzoom';
       if (!step || !triggers[current + step]) return;
 
       event.preventDefault();
-      if (!image.getAnimations().length) slideToImage(step);
+      slideToImage(step);
       return;
     }
 
@@ -739,12 +741,12 @@ import Panzoom from '@panzoom/panzoom';
 
     previousButton.addEventListener('click', () => {
       if (isDisabled(previousButton)) return;
-      navigate(-1);
+      slideToImage(-1);
     });
 
     nextButton.addEventListener('click', () => {
       if (isDisabled(nextButton)) return;
-      navigate(1);
+      slideToImage(1);
     });
 
     hideControlsButton.addEventListener('click', () => setControlsHidden(true));
