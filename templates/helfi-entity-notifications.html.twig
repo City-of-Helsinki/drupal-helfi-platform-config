@@ -11,11 +11,12 @@
 #}
 <ul class="entity-notifications">
   {% for notification in notifications %}
-    <li class="entity-notifications__item">
+    <li class="entity-notifications__item" data-notification-key="{{ notification.identifier }}">
       {% set label -%}
         {% if notification.icon %}<span class="hel-icon hel-icon--{{ notification.icon }}" aria-hidden="true"></span>{% endif %}{{ notification.label }}
       {%- endset %}
       {{ link(label, notification.url, {'class': ['entity-notifications__link']}) }}
+      <span class="hel-icon hel-icon--cross entity-notifications__hide"></span>
     </li>
   {% endfor %}
 </ul>

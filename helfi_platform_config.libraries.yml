@@ -102,6 +102,12 @@ sentry_ignore:
     - core/drupalSettings
 
 entity_notifications:
+  version: HELFI_DEPLOYMENT_IDENTIFIER
+  js:
+    dist/js/entityNotifications.min.js: { minified: true }
   dependencies:
+    - core/drupal
+    - core/once
     - core/drupal.dialog.ajax
     - hdbt/hdbt-icons
+    - hdbt/localstorage-manager
