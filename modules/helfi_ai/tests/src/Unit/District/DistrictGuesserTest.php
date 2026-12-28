@@ -119,7 +119,6 @@ class DistrictGuesserTest extends UnitTestCase {
       'not an array',
       ['type' => 'unknown'] + self::MENTION,
       ['role' => 'incidental'] + self::MENTION,
-      ['number' => 5] + self::MENTION,
       ['number' => NULL] + self::MENTION,
       self::MENTION,
     ];

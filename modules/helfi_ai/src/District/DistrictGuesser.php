@@ -147,15 +147,14 @@ class DistrictGuesser {
 
     $mentions = [];
     foreach ($data['mentions'] as $item) {
-      if (
-        is_array($item) &&
-        ($item['role'] ?? NULL) === 'subject' &&
-        in_array($item['type'] ?? NULL, self::TYPES, TRUE) &&
-        is_string($item['base_form'] ?? NULL) &&
-        (!isset($item['number']) || is_string($item['number']))
-      ) {
-        $mentions[] = ['base_form' => $item['base_form'], 'type' => $item['type'], 'number' => $item['number'] ?? NULL];
+      if (($item['role'] ?? NULL) !== 'subject' || !in_array($item['type'] ?? NULL, self::TYPES, TRUE)) {
+        continue;
       }
+      $mentions[] = [
+        'base_form' => (string) ($item['base_form'] ?? ''),
+        'type' => $item['type'],
+        'number' => isset($item['number']) ? (string) $item['number'] : NULL,
+      ];
     }
     return $mentions;
   }
