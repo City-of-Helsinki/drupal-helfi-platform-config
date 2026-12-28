@@ -22,7 +22,6 @@
       const parts = item.split(':');
       return parts[0] === entityType && parts[1] === id && parts[2] === langcode && parts[4] === noticeType;
     });
-    console.log('mmm', match);
     match.length > 0 && storageManager.removeValue(STORAGE_KEY, match[0]);
 
     storageManager.addValue(STORAGE_KEY, key);
