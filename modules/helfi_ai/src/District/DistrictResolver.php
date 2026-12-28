@@ -91,7 +91,7 @@ class DistrictResolver {
   }
 
   /**
-   * Resolves a district number; "1 ja 2" resolves to nothing.
+   * Resolves a district number.
    *
    * @param string $value
    *   The number as written.
