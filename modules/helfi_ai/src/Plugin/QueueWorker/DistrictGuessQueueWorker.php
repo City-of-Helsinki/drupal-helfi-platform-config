@@ -58,7 +58,8 @@ final class DistrictGuessQueueWorker extends QueueWorkerBase implements Containe
     protected readonly DistrictGuesser $guesser,
     protected readonly DistrictStorage $storage,
     #[Autowire(service: 'logger.channel.helfi_ai')] protected readonly LoggerInterface $logger,
-    #[Autowire(service: 'search_api.entity_datasource.tracking_manager')] protected readonly ?ContentEntityTrackingManager $trackingManager = NULL,
+    #[Autowire(service: 'search_api.entity_datasource.tracking_manager')]
+    protected readonly ?ContentEntityTrackingManager $trackingManager = NULL,
   ) {
     parent::__construct($configuration, $plugin_id, $plugin_definition);
   }

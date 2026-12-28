@@ -4,10 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\helfi_ai\Hook;
 
-use Drupal\Core\Access\AccessResult;
-use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\DependencyInjection\AutowireTrait;
-use Drupal\Core\Field\FieldDefinitionInterface;
 use Drupal\Core\Hook\Attribute\Hook;
 use Drupal\helfi_ai\District\DistrictInput;
 use Drupal\helfi_ai\District\DistrictStorage;
@@ -24,19 +21,6 @@ class DistrictGuessHooks {
     private readonly DistrictInput $input,
     private readonly DistrictStorage $storage,
   ) {
-  }
-
-  /**
-   * Implements hook_entity_field_access().
-   *
-   * The guessed district is not exposed on forms, JSON:API or Views.
-   */
-  #[Hook('entity_field_access')]
-  public function entityFieldAccess(string $operation, FieldDefinitionInterface $field_definition): AccessResultInterface {
-    if ($field_definition->getTargetEntityTypeId() === 'node' && $field_definition->getName() === 'district') {
-      return AccessResult::forbidden('The district is not exposed.');
-    }
-    return AccessResult::neutral();
   }
 
   /**

@@ -32,6 +32,7 @@ class EntityHooks {
           ->setLabel(new TranslatableMarkup('District', [], ['context' => 'Helfi AI']))
           ->setComputed(TRUE)
           ->setReadOnly(TRUE)
+          ->setInternal(TRUE)
           ->setTranslatable(TRUE)
           ->setClass(DistrictItemList::class),
       ],

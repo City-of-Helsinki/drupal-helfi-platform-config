@@ -99,7 +99,7 @@ Failures are logged as warnings. HTTP 401/403/404 suspend the run, errors caused
 
 ### Reading the result
 
-`$node->get('district')->value` gives the district number of that translation, or NULL. Field access is denied, so the field is not on forms, JSON:API or Views. To search by district, add the node property `district` (integer) to a Search API index; a changed guess marks the translation for reindexing. Guesses can be wrong, so present them as such, e.g. "probably concerns …".
+`$node->get('district')->value` gives the district number of that translation, or NULL. The field is internal and has no display, so it is not on forms, pages, JSON:API or Views. To search by district, add the node property `district` (integer) to a Search API index; a changed guess marks the translation for reindexing. Guesses can be wrong, so present them as such, e.g. "probably concerns …".
 
 ### Drush
 

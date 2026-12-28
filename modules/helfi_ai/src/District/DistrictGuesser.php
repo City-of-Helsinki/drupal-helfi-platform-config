@@ -31,6 +31,12 @@ class DistrictGuesser {
   public const float THRESHOLD = 0.4;
 
   /**
+   * Description of the mention number for the model.
+   */
+  private const string NUMBER_DESCRIPTION = "House number in register format ('1 A', '11-13') for addresses; "
+    . 'the number for number types; otherwise null.';
+
+  /**
    * The mention types; DistrictResolver handles each.
    */
   public const array TYPES = [
@@ -73,7 +79,7 @@ class DistrictGuesser {
             'type' => ['type' => 'string', 'enum' => self::TYPES],
             'number' => [
               'type' => ['string', 'null'],
-              'description' => "House number in register format ('1 A', '11-13') for addresses; the number for number types; otherwise null.",
+              'description' => self::NUMBER_DESCRIPTION,
             ],
             // Incidental mentions are e.g. office addresses.
             'role' => ['type' => 'string', 'enum' => ['subject', 'incidental']],
