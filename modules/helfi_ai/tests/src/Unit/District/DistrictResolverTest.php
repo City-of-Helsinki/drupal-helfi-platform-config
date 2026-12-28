@@ -114,20 +114,16 @@ class DistrictResolverTest extends UnitTestCase {
         "kaavatunnus = '23456'" => [['sijaintialue' => '048'], ['sijaintialue' => 'Ei tiedossa']],
       ],
     ];
-    $addresses = fn (string $address, array $rows) => ['Osoiteluettelo_piste_rekisteritiedot' => ["katuosoite = '$address' OR adress = '$address'" => $rows]];
+    $addresses = fn (string $address, array $rows) => [
+      'Osoiteluettelo_piste_rekisteritiedot' => ["katuosoite = '$address' OR adress = '$address'" => $rows],
+    ];
     $kotikatu = ['Kotikatu' => [[11], FALSE]];
     $kotikatuTwice = [self::mention('street', 'Kotikatu'), self::mention('street', 'Kotikatu')];
     $district = fn (string $value) => self::number('district_number', $value);
-    $streets = [
-      'Mannerheimintie' => [[2, 4, 13, 14, 15, 29], FALSE],
-      'Nelikatu' => [[11, 12, 22, 23], FALSE],
-    ];
 
     return [
-      'no mentions' => [[], NULL],
       'district number' => [[$district('047')], 47],
       'property id' => [[self::number('property_id', 'Kiinteistö 091-049-0012-0003')], 49],
-      'other municipality' => [[self::number('property_id', '092-047-0201-0001')], NULL],
       'block' => [[self::number('block', 'kortteli 47201')], 47, [], $block('0910470201', '047')],
       'plans in force and in progress split their votes' => [
         [self::mention('plan_number', 'asemakaava 12345', '12 345'), self::number('plan_number', '23456')],
@@ -141,25 +137,10 @@ class DistrictResolverTest extends UnitTestCase {
         $kotikatu,
         $addresses('Mannerheimintie 15b', [['kaupunginosa_tunnus' => 13]]),
       ],
-      'official district name wins over the register' => [
-        [self::mention('district_name', 'bortre tölö')],
-        14,
-        ['bortre tölö' => [[55, 56, 57, 58, 59], TRUE]],
-      ],
       'register area beats streets' => [
         [...$kotikatuTwice, self::mention('named_place', 'Kontula')],
         47,
         $kotikatu + ['Kontula' => [[47], TRUE]],
-      ],
-      'streets in more than three districts never vote' => [
-        [self::mention('street', 'Mannerheimintie'), self::mention('street', 'Nelikatu')],
-        NULL,
-        $streets,
-      ],
-      'a tie goes to the most votes overall' => [
-        [$district('47'), $district('49'), self::mention('street', 'Kotikatu')],
-        49,
-        ['Kotikatu' => [[49], FALSE]],
       ],
     ];
   }

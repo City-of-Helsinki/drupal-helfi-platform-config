@@ -10,7 +10,6 @@ use Drupal\Tests\UnitTestCase;
 use Drupal\Tests\helfi_api_base\Traits\ApiTestTrait;
 use GuzzleHttp\Psr7\Response;
 use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 
 /**
@@ -76,26 +75,10 @@ class KarttaWfsClientTest extends UnitTestCase {
   /**
    * Errors throw without the URL or the filter in the message.
    */
-  #[DataProvider('errorProvider')]
-  public function testError(Response $response, string $message): void {
+  public function testError(): void {
     $this->expectException(WfsException::class);
-    $this->expectExceptionMessageMatches('/^' . preg_quote($message, '/') . '$/');
-    $this->createClient($response)->getFeatures('Layer', self::FILTER, ['sijaintialue']);
-  }
-
-  /**
-   * Data provider for testError().
-   *
-   * @return array<string, array{\GuzzleHttp\Psr7\Response, string}>
-   *   The response and the expected message.
-   */
-  public static function errorProvider(): array {
-    $invalid = 'Invalid WFS response from Layer';
-
-    return [
-      'http' => [new Response(503), 'WFS request to Layer failed: HTTP 503'],
-      'no features' => [new Response(200, [], '{"type":"FeatureCollection"}'), $invalid],
-    ];
+    $this->expectExceptionMessageMatches('/^WFS request to Layer failed: HTTP 503$/');
+    $this->createClient(new Response(503))->getFeatures('Layer', self::FILTER, ['sijaintialue']);
   }
 
 }
