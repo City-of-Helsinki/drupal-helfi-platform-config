@@ -235,9 +235,27 @@ import Panzoom from '@panzoom/panzoom';
   };
 
   /**
+   * Slide the current image out and the next one in.
+   */
+  const slideToImage = async (step, offset = 0) => {
+    if (image.getAnimations().length) return;
+    if (panzoom.getScale() > MIN_SCALE + SCALE_TOLERANCE) {
+      navigate(step);
+      return;
+    }
+
+    const width = stage.clientWidth;
+    await slideImage(offset, -step * width);
+    if (!dialog.open) return;
+
+    navigate(step);
+    slideImage(step * width, 0);
+  };
+
+  /**
    * Change the image or slide it back when the swipe ends.
    */
-  const endSwipe = async (event) => {
+  const endSwipe = (event) => {
     const { offset } = swipe;
     const speed = Math.abs(event.clientX - swipe.x) / (performance.now() - swipe.time);
     swipe = null;
@@ -251,11 +269,7 @@ import Panzoom from '@panzoom/panzoom';
       return;
     }
 
-    await slideImage(offset, -step * width);
-    if (!dialog.open) return;
-
-    navigate(step);
-    slideImage(step * width, 0);
+    slideToImage(step, offset);
   };
 
   /**
@@ -537,10 +551,18 @@ import Panzoom from '@panzoom/panzoom';
     }
 
     const direction = PAN_KEYS[event.key];
-    if (!direction || !panzoom) return;
+    if (!direction || !panzoom || event.altKey || event.ctrlKey || event.metaKey) return;
 
     const scale = panzoom.getScale();
-    if (scale <= MIN_SCALE + SCALE_TOLERANCE) return;
+    if (scale <= MIN_SCALE + SCALE_TOLERANCE) {
+      // Change the gallery image with the left and right arrows at 1×.
+      const step = -direction[0];
+      if (!step || !triggers[current + step]) return;
+
+      event.preventDefault();
+      slideToImage(step);
+      return;
+    }
 
     event.preventDefault();
     stopMomentum();
@@ -719,12 +741,12 @@ import Panzoom from '@panzoom/panzoom';
 
     previousButton.addEventListener('click', () => {
       if (isDisabled(previousButton)) return;
-      navigate(-1);
+      slideToImage(-1);
     });
 
     nextButton.addEventListener('click', () => {
       if (isDisabled(nextButton)) return;
-      navigate(1);
+      slideToImage(1);
     });
 
     hideControlsButton.addEventListener('click', () => setControlsHidden(true));
