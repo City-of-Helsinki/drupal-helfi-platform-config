@@ -278,7 +278,8 @@ class DistrictResolver {
     foreach ($this->wfs->getFeatures($layer, $filter, [$districtField]) as $row) {
       $raw = $row[$districtField] ?? NULL;
       // A plan may span districts: "047" or "047,048".
-      foreach (preg_split('/\D+/', is_scalar($raw) ? (string) $raw : '', flags: PREG_SPLIT_NO_EMPTY) ?: [] as $part) {
+      preg_match_all('/\d+/', is_scalar($raw) ? (string) $raw : '', $parts);
+      foreach ($parts[0] as $part) {
         if ($number = Districts::normalize($part)) {
           $districts[] = $number;
         }
