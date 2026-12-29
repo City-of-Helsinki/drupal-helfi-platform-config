@@ -75,64 +75,6 @@ function hdbt_admin_tools_theme(): array {
 }
 
 /**
- * Implements hook_language_switch_links_alter().
- */
-function hdbt_admin_tools_language_switch_links_alter(array &$links): void {
-  $route_match = Drupal::routeMatch();
-  $entity = FALSE;
-
-  // Determine if the current route represents an entity.
-  if (
-    ($route = $route_match->getRouteObject()) &&
-    ($parameters = $route->getOption('parameters'))
-  ) {
-    foreach ($parameters as $name => $options) {
-      if (
-        isset($options['type']) &&
-        str_starts_with($options['type'], 'entity:')
-      ) {
-        $parameter = $route_match->getParameter($name);
-        if (
-          $parameter instanceof ContentEntityInterface &&
-          $parameter->hasLinkTemplate('canonical')
-        ) {
-          $entity = $parameter;
-          break;
-        }
-      }
-    }
-  }
-
-  $language_resolver = \Drupal::service('helfi_api_base.default_language_resolver');
-  $primary_languages = $language_resolver->getDefaultLanguages();
-
-  // Compare the links with current entity and check for possible translations.
-  foreach ($links as $lang_code => &$link) {
-    $link['#abbreviation'] = $lang_code;
-
-    if (in_array($lang_code, $primary_languages)) {
-      $link['#primary_language'] = TRUE;
-    }
-
-    if (!$entity instanceof ContentEntityInterface) {
-      continue;
-    }
-
-    if (!$entity->hasTranslation($lang_code)) {
-      $link['#untranslated'] = TRUE;
-      continue;
-    }
-
-    if (
-      method_exists($entity->getTranslation($lang_code), 'isPublished') &&
-      !$entity->getTranslation($lang_code)->isPublished()
-    ) {
-      $link['#untranslated'] = TRUE;
-    }
-  }
-}
-
-/**
  * Gets the current page main entity.
  *
  * @return \Drupal\Core\Entity\EntityInterface|null
