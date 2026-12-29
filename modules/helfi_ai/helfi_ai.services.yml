@@ -12,6 +12,18 @@ services:
 
   Drupal\helfi_ai\Service\TextServicesGenerator: ~
 
+  helfi_ai.kartta_http_client:
+    class: GuzzleHttp\Client
+    factory: ['@http_client_factory', 'fromOptions']
+    arguments: [{ timeout: 15 }]
+
+  Drupal\helfi_ai\District\KarttaWfsClient: ~
+  Drupal\helfi_ai\District\NameRegister: ~
+  Drupal\helfi_ai\District\DistrictResolver: ~
+  Drupal\helfi_ai\District\DistrictGuesser: ~
+  Drupal\helfi_ai\District\DistrictInput: ~
+  Drupal\helfi_ai\District\DistrictStorage: ~
+
   Drupal\helfi_ai\ToneCheck\ToneCheckPrecheck: ~
 
   Drupal\helfi_ai\Config\ToneCheckToolbarOverride:

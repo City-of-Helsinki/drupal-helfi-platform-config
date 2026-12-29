@@ -103,6 +103,19 @@ class TextServicesClientTest extends UnitTestCase {
   }
 
   /**
+   * A Decision service gets only the text, without the content language.
+   */
+  public function testSendDecision(): void {
+    $client = $this->createClient([new Response(200, [], '{"data": {}}')]);
+
+    $client->send(new TextServicesRequest(Service::PlaceRelevance, 'Kalliossa "puisto"', 'sv'));
+
+    $request = $this->history[0]['request'];
+    $this->assertSame(TextServicesClient::BASE_URL . '/dev/place-relevance', (string) $request->getUri());
+    $this->assertSame('{"text":"Kalliossa \"puisto\""}', (string) $request->getBody());
+  }
+
+  /**
    * An error response throws with the HTTP status and the error message.
    */
   #[TestWith([400, '{"error": "Something failed"}', 'Something failed'])]

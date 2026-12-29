@@ -1,0 +1,51 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Drupal\helfi_ai\Hook;
+
+use Drupal\Core\DependencyInjection\AutowireTrait;
+use Drupal\Core\Hook\Attribute\Hook;
+use Drupal\helfi_ai\District\DistrictInput;
+use Drupal\helfi_ai\District\DistrictStorage;
+use Drupal\node\NodeInterface;
+
+/**
+ * Hook implementations for district guesses.
+ */
+class DistrictGuessHooks {
+
+  use AutowireTrait;
+
+  public function __construct(
+    private readonly DistrictInput $input,
+    private readonly DistrictStorage $storage,
+  ) {
+  }
+
+  /**
+   * Implements hook_ENTITY_TYPE_insert() and hook_ENTITY_TYPE_update() for nodes.
+   */
+  #[Hook('node_insert')]
+  #[Hook('node_update')]
+  public function nodeSave(NodeInterface $node): void {
+    $this->input->queue($node);
+  }
+
+  /**
+   * Implements hook_ENTITY_TYPE_delete() for node entities.
+   */
+  #[Hook('node_delete')]
+  public function nodeDelete(NodeInterface $node): void {
+    $this->storage->delete('node', (string) $node->id());
+  }
+
+  /**
+   * Implements hook_ENTITY_TYPE_translation_delete() for node entities.
+   */
+  #[Hook('node_translation_delete')]
+  public function nodeTranslationDelete(NodeInterface $translation): void {
+    $this->storage->delete('node', (string) $translation->id(), $translation->language()->getId());
+  }
+
+}

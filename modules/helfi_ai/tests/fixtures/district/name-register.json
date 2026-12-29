@@ -1,0 +1,13 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {"type": "Feature", "properties": {"nimi_suomi": "Karhupuisto", "nimi_ruotsi": "Björnparken", "laji_selite": "Puisto", "nimikategoria": "11 KALLIO"}},
+    {"type": "Feature", "properties": {"nimi_suomi": "Rantatie", "nimi_ruotsi": "Strandvägen", "laji_selite": "Katu", "nimikategoria": "54 VUOSAARI"}},
+    {"type": "Feature", "properties": {"nimi_suomi": "Rantatie", "nimi_ruotsi": null, "laji_selite": "Katu", "nimikategoria": "49 LAAJASALO"}},
+    {"type": "Feature", "properties": {"nimi_suomi": "Kontula", "nimi_ruotsi": "Gårdsbacka", "laji_selite": "Kaupunginosan osa-alue", "nimikategoria": "47 MELLUNKYLÄ"}},
+    {"type": "Feature", "properties": {"nimi_suomi": "Mäkelänkatu", "nimi_ruotsi": "Backasgatan", "laji_selite": "Katu", "nimikategoria": "11 KALLIO, 12 ALPPIHARJU, 22 VALLILA, Hämeen paikannimet"}},
+    {"type": "Feature", "properties": {"nimi_suomi": "  ", "nimi_ruotsi": "Ensam", "laji_selite": "Paikka", "nimikategoria": "52 SUOMENLINNA"}},
+    {"type": "Feature", "properties": {"nimi_suomi": "Hämeenpolku", "nimi_ruotsi": null, "laji_selite": "Polku", "nimikategoria": "Hämeen paikannimet 11 KALLIO"}},
+    {"type": "Feature", "properties": {"nimi_suomi": "Meriselkä", "nimi_ruotsi": null, "laji_selite": "Selkä", "nimikategoria": "60 EI KAUPUNGINOSA, 0 MERI"}}
+  ]
+}
