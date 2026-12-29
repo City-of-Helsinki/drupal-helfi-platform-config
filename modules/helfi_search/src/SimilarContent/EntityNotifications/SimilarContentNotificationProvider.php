@@ -75,6 +75,8 @@ final class SimilarContentNotificationProvider implements EntityNotificationProv
 
     return [
       new EntityNotification(
+        $entity,
+        'similar_content',
         $this->formatPlural($count, '1 page with similar content', '@count pages with similar content', [], ['context' => 'Dashboard']),
         Url::fromRoute('helfi_search.similar_content', [
           'entity_type' => $entity->getEntityTypeId(),

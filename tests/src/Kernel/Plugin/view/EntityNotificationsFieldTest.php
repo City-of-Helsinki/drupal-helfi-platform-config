@@ -78,7 +78,7 @@ class EntityNotificationsFieldTest extends KernelTestBase {
        */
       public function getNotifications(ContentEntityInterface $entity, RefinableCacheableDependencyInterface $cacheability): array {
         return array_map(
-          static fn (string $label) => new EntityNotification($label, Url::fromRoute('<front>')),
+          static fn (string $label) => new EntityNotification($entity, 'random-type', $label, Url::fromRoute('<front>')),
           $this->notifications[$entity->id() . ':' . $entity->language()->getId()] ?? [],
         );
       }

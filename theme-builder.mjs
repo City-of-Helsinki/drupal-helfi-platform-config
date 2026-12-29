@@ -21,6 +21,7 @@ const jsFiles = {
   sentryIgnore: 'assets/js/sentryIgnore.js',
   chatWidget: 'assets/js/chatWidget.js',
   imageViewer: 'assets/js/imageViewer.js',
+  entityNotifications: 'assets/js/entityNotifications.js',
 };
 
 // SCSS files.

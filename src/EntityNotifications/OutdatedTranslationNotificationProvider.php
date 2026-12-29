@@ -23,8 +23,7 @@ class OutdatedTranslationNotificationProvider implements EntityNotificationProvi
 
   public function __construct(
     private readonly OutdatedTranslationChecker $checker,
-  ) {
-  }
+  ) {}
 
   /**
    * {@inheritdoc}
@@ -67,6 +66,8 @@ class OutdatedTranslationNotificationProvider implements EntityNotificationProvi
 
     return [
       new EntityNotification(
+        $entity,
+        'outdated_translation',
         $this->t('Check the language versions', [], ['context' => 'Outdated translation']),
         $url,
         icon: 'alert-circle-fill',
