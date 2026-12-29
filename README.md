@@ -18,6 +18,7 @@ This repository holds configuration for the Hel.fi platform.
 - [Search API](./documentation/search-api.md)
 - [AI](./documentation/ai.md)
 - [Entity notifications](./documentation/entity-notifications.md)
+- [Language switcher](./documentation/language-switcher.md)
 
 ## Contact
 

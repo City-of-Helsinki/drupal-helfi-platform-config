@@ -7,7 +7,9 @@ namespace Drupal\Tests\helfi_platform_config\Kernel\Hooks;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Language\LanguageInterface;
 use Drupal\Core\Routing\RouteMatch;
+use Drupal\Core\Theme\ThemePreprocess;
 use Drupal\Core\Url;
+use Drupal\helfi_platform_config\Hook\LanguageSwitcherHooks;
 use Drupal\language\Entity\ConfigurableLanguage;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
@@ -132,6 +134,82 @@ final class LanguageSwitcherHooksTest extends KernelTestBase {
   }
 
   /**
+   * Tests the state of the rendered items.
+   */
+  public function testItemState(): void {
+    $node = $this->createNode('page');
+    $node->addTranslation('en', ['title' => 'en', 'status' => 1]);
+    $node->save();
+
+    $items = $this->getItems($this->getEntityLinks($node));
+
+    $this->assertSame(
+      ['en' => 'link', 'fi' => 'current', 'sv' => 'untranslated', 'uk' => 'untranslated'],
+      array_map(static fn (array $item) => $item['state'], $items),
+    );
+    $this->assertSame(['sv'], array_keys(array_filter($items, static fn (array $item) => isset($item['toast']))));
+    $this->assertSame(['uk'], array_keys(array_filter($items, static fn (array $item) => $item['is_alternative'])));
+
+    foreach ($items as $langcode => $item) {
+      $this->assertSame($langcode, $item['langcode']);
+      $this->assertSame($langcode, $item['link']['#url']->getOption('language')->getId());
+    }
+  }
+
+  /**
+   * Tests that the current language is untranslated on error pages.
+   */
+  public function testItemStateOnErrorPage(): void {
+    foreach ($this->getItems($this->getLinks('system.404')) as $langcode => $item) {
+      $this->assertSame('untranslated', $item['state']);
+      $this->assertSame($langcode !== 'uk', isset($item['toast']));
+    }
+  }
+
+  /**
+   * Tests that changes made by other modules are respected.
+   */
+  public function testItemStateOverrides(): void {
+    $links = $this->getEntityLinks($this->createNode('page'));
+    $links['sv']['#untranslated'] = FALSE;
+    $items = $this->getItems($links);
+    $this->assertSame('link', $items['sv']['state']);
+    $this->assertArrayNotHasKey('toast', $items['sv']);
+
+    $links = $this->getLinks('<front>');
+    $links['sv']['#untranslated'] = TRUE;
+    $this->assertSame('untranslated', $this->getItems($links)['sv']['state']);
+  }
+
+  /**
+   * Tests that toasts are in the language of the link.
+   */
+  public function testToastLanguage(): void {
+    foreach (['fi', 'sv', 'en'] as $langcode) {
+      $this->setOverrideLanguageCode($langcode);
+      $items = $this->getItems($this->getLinks('system.404'));
+
+      $this->assertSame('Siirry etusivulle', $items['fi']['toast']['link_title']);
+      $this->assertSame('Gå till startsidan', $items['sv']['toast']['link_title']);
+      $this->assertSame('Please go to the homepage', $items['en']['toast']['link_title']);
+      $this->assertSame('sv', $items['sv']['toast']['link_url']->getOption('language')->getId());
+    }
+  }
+
+  /**
+   * Tests that the preprocess hook runs when the switcher is rendered.
+   */
+  public function testRender(): void {
+    $links = $this->getLinks('<front>');
+    $build = ['#theme' => 'links__language_block', '#links' => $links];
+    $this->container->get('renderer')->renderInIsolation($build);
+
+    foreach ($links as $langcode => $link) {
+      $this->assertSame($langcode, $link['url']->getOption('language')?->getId());
+    }
+  }
+
+  /**
    * Creates a published Finnish node.
    */
   private function createNode(string $type): Node {
@@ -186,6 +264,25 @@ final class LanguageSwitcherHooksTest extends KernelTestBase {
       ->alter('language_switch_links', $links, $type, $url);
 
     return $links;
+  }
+
+  /**
+   * Gets the items passed to the template.
+   *
+   * @phpstan-param array<string, array<string, mixed>> $links
+   *
+   * @return array<string, array<string, mixed>>
+   *   The items.
+   */
+  private function getItems(array $links): array {
+    $variables = ['links' => $links, 'heading' => []];
+    $this->container->get(ThemePreprocess::class)->preprocessLinks($variables);
+
+    $hooks = $this->container->get(LanguageSwitcherHooks::class);
+    $this->assertInstanceOf(LanguageSwitcherHooks::class, $hooks);
+    $hooks->preprocessLanguageBlock($variables);
+
+    return $variables['links'];
   }
 
   /**

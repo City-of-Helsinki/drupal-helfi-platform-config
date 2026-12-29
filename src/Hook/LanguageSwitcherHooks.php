@@ -19,6 +19,27 @@ use Drupal\helfi_api_base\Language\DefaultLanguageResolverInterface;
  */
 final readonly class LanguageSwitcherHooks {
 
+  /**
+   * Toast texts, always shown in the language the link switches to.
+   */
+  private const array TOASTS = [
+    'en' => [
+      'text' => "This page is not available in English. Go to the homepage to access the website's English-language content.",
+      'link_title' => 'Please go to the homepage',
+      'close_label' => 'Close the popup',
+    ],
+    'fi' => [
+      'text' => 'Tätä sivua ei ole suomeksi. Löydät muuta suomenkielistä sisältöä etusivun kautta.',
+      'link_title' => 'Siirry etusivulle',
+      'close_label' => 'Sulje ponnahdusikkuna',
+    ],
+    'sv' => [
+      'text' => 'Denna sida finns inte på svenska. Gå till startsidan för att se annat material på svenska.',
+      'link_title' => 'Gå till startsidan',
+      'close_label' => 'Stäng popup-fönstret',
+    ],
+  ];
+
   public function __construct(
     private RouteMatchInterface $routeMatch,
     private LanguageManagerInterface $languageManager,
@@ -56,14 +77,60 @@ final readonly class LanguageSwitcherHooks {
   }
 
   /**
+   * Implements hook_preprocess_HOOK() for links__language_block.
+   *
+   * Resolves the final state here, because other modules can change the links
+   * in their own hook_language_switch_links_alter().
+   *
+   * @phpstan-param array<string, mixed> $variables
+   */
+  #[Hook('preprocess_links__language_block')]
+  public function preprocessLanguageBlock(array &$variables): void {
+    $currentLangcode = $this->getCurrentLangcode();
+
+    foreach ($variables['links'] as $langcode => &$item) {
+      $language = $this->languageManager->getLanguage($langcode);
+
+      if (!$language || !isset($item['link'])) {
+        continue;
+      }
+      $item['link']['#url']->setOption('language', $language);
+
+      $options = $item['link']['#options'];
+      $noLink = !empty($options['#nolink']);
+
+      $item['langcode'] = $langcode;
+      $item['is_alternative'] = empty($options['#primary_language']);
+      $item['state'] = match (TRUE) {
+        $langcode === $currentLangcode && !$noLink => 'current',
+        $noLink || !empty($options['#untranslated']) => 'untranslated',
+        default => 'link',
+      };
+
+      if ($item['state'] === 'untranslated' && !$item['is_alternative'] && isset(self::TOASTS[$langcode])) {
+        $item['toast'] = self::TOASTS[$langcode] + [
+          'link_url' => new Url('<front>', options: ['language' => $language]),
+        ];
+      }
+    }
+  }
+
+  /**
+   * Gets the current content language code.
+   */
+  private function getCurrentLangcode(): string {
+    return $this->languageManager
+      ->getCurrentLanguage(LanguageInterface::TYPE_CONTENT)
+      ->getId();
+  }
+
+  /**
    * Disables all links, so that crawlers cannot reach the error page routes.
    *
    * @phpstan-param array<string, array<string, mixed>> $links
    */
   private function disableAllLinks(array &$links): void {
-    $currentLangcode = $this->languageManager
-      ->getCurrentLanguage(LanguageInterface::TYPE_CONTENT)
-      ->getId();
+    $currentLangcode = $this->getCurrentLangcode();
 
     foreach ($links as $langcode => &$link) {
       $this->disableLink($link);
