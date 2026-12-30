@@ -13,7 +13,7 @@ use Drupal\paragraphs\ParagraphInterface;
 class PhasingItem extends Paragraph implements ParagraphInterface {
 
   /**
-   * Get the heading level, for examle h4.
+   * Get the heading level, for example h4.
    *
    * @return string
    *   Heading level.
@@ -34,8 +34,8 @@ class PhasingItem extends Paragraph implements ParagraphInterface {
    */
   public function getShowNumbers(): string {
     return $this->getParentEntity()
-      ->get('field_show_phase_numbers')
-      ->value;
+        ?->get('field_show_phase_numbers')
+          ->value ?? '0';
   }
 
 }
