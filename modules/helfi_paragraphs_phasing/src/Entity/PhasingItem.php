@@ -34,8 +34,8 @@ class PhasingItem extends Paragraph implements ParagraphInterface {
    */
   public function getShowNumbers(): string {
     return $this->getParentEntity()
-      ?->get('field_show_phase_numbers')
-      ->value ?? '0';
+        ?->get('field_show_phase_numbers')
+        ->value ?? '0';
   }
 
 }
