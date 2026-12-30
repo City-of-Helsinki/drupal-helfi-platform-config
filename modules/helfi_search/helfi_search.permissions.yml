@@ -1,3 +1,7 @@
 administer helfi_search:
   title: 'Administer search settings'
   description: 'Tune search settings.'
+
+view helfi_search similar content:
+  title: 'View similar content'
+  description: 'See which pages have similar content.'

@@ -33,6 +33,7 @@ helfi_search.similar_content:
     _controller: '\Drupal\helfi_search\SimilarContent\SimilarContentController::view'
     _title_callback: '\Drupal\helfi_search\SimilarContent\SimilarContentController::title'
   requirements:
+    _permission: 'view helfi_search similar content'
     _entity_access: 'entity.update'
     entity_type: '[a-z_]+'
   options:
