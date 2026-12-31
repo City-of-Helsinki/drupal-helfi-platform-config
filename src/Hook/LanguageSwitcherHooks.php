@@ -7,6 +7,7 @@ namespace Drupal\helfi_platform_config\Hook;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityPublishedInterface;
 use Drupal\Core\Hook\Attribute\Hook;
+use Drupal\Core\Hook\Order\Order;
 use Drupal\Core\Language\LanguageInterface;
 use Drupal\Core\Language\LanguageManagerInterface;
 use Drupal\Core\Routing\RouteMatchInterface;
@@ -27,128 +28,100 @@ final readonly class LanguageSwitcherHooks {
   /**
    * Implements hook_language_switch_links_alter().
    *
+   * Runs first so that other modules can override the result.
+   *
    * @phpstan-param array<string, array<string, mixed>> $links
    */
-  #[Hook('language_switch_links_alter')]
-  public function markUntranslatedLinks(array &$links): void {
-    $entity = FALSE;
+  #[Hook('language_switch_links_alter', order: Order::First)]
+  public function languageSwitchLinksAlter(array &$links): void {
+    $primaryLanguages = $this->defaultLanguageResolver->getDefaultLanguages();
 
-    // Determine if the current route represents an entity.
-    if (
-      ($route = $this->routeMatch->getRouteObject()) &&
-      ($parameters = $route->getOption('parameters'))
-    ) {
-      foreach ($parameters as $name => $options) {
-        if (
-          isset($options['type']) &&
-          str_starts_with($options['type'], 'entity:')
-        ) {
-          $parameter = $this->routeMatch->getParameter($name);
-          if (
-            $parameter instanceof ContentEntityInterface &&
-            $parameter->hasLinkTemplate('canonical')
-          ) {
-            $entity = $parameter;
-            break;
-          }
-        }
-      }
-    }
+    foreach ($links as $langcode => &$link) {
+      $link['#abbreviation'] = $langcode;
 
-    $primary_languages = $this->defaultLanguageResolver->getDefaultLanguages();
-
-    // Compare the links with current entity and check for possible
-    // translations.
-    foreach ($links as $lang_code => &$link) {
-      $link['#abbreviation'] = $lang_code;
-
-      if (in_array($lang_code, $primary_languages)) {
+      if (in_array($langcode, $primaryLanguages)) {
         $link['#primary_language'] = TRUE;
       }
-
-      if (!$entity instanceof ContentEntityInterface) {
-        continue;
-      }
-
-      if (!$entity->hasTranslation($lang_code)) {
-        $link['#untranslated'] = TRUE;
-        continue;
-      }
-
-      if (
-        method_exists($entity->getTranslation($lang_code), 'isPublished') &&
-        !$entity->getTranslation($lang_code)->isPublished()
-      ) {
-        $link['#untranslated'] = TRUE;
-      }
     }
-  }
+    unset($link);
 
-  /**
-   * Implements hook_language_switch_links_alter().
-   *
-   * #UHF-9158 main languages must be always visible on language switcher.
-   *
-   * @phpstan-param array<string, array<string, mixed>> $links
-   */
-  #[Hook('language_switch_links_alter')]
-  public function disableUnavailableLinks(array &$links): void {
-    $params = $this->routeMatch->getParameters()->all();
-
-    $entity = NULL;
-    foreach ($params as $param) {
-      if ($param instanceof ContentEntityInterface) {
-        $entity = $param;
-        break;
-      }
-    }
-
-    if (!$entity || !$entity->isTranslatable()) {
-      // UHF-10060: Disable the language links on 404-pages so that /system/404
-      // route is not accessible for crawlers etc.
-      if (in_array($this->routeMatch->getRouteName(), ['system.401', 'system.403', 'system.404'])) {
-        $language = $this->languageManager->getCurrentLanguage(LanguageInterface::TYPE_CONTENT);
-
-        foreach ($links as $langcode => &$link) {
-          $this->disableLink($link);
-          if ($language->getId() === $langcode) {
-            $link['#nolink'] = TRUE;
-          }
-        }
-      }
-
+    if (in_array($this->routeMatch->getRouteName(), ['system.401', 'system.403', 'system.404'])) {
+      $this->disableAllLinks($links);
       return;
     }
 
-    foreach ($links as $langcode => &$link) {
-      if (!$entity->hasTranslation($langcode)) {
-        continue;
-      }
-
-      $entity = $entity->getTranslation($langcode);
-      if (!$entity instanceof EntityPublishedInterface || $entity->isPublished()) {
-        continue;
-      }
-
-      $this->disableLink($link);
+    if ($entity = $this->getPageEntity()) {
+      $this->markUntranslatedLinks($links, $entity);
     }
   }
 
   /**
-   * Set language link disabled.
+   * Disables all links, so that crawlers cannot reach the error page routes.
    *
-   * @param array $link
-   *   Language link for language switcher.
+   * @phpstan-param array<string, array<string, mixed>> $links
+   */
+  private function disableAllLinks(array &$links): void {
+    $currentLangcode = $this->languageManager
+      ->getCurrentLanguage(LanguageInterface::TYPE_CONTENT)
+      ->getId();
+
+    foreach ($links as $langcode => &$link) {
+      $this->disableLink($link);
+
+      if ($langcode === $currentLangcode) {
+        $link['#nolink'] = TRUE;
+      }
+    }
+  }
+
+  /**
+   * Marks the links that have no published translation.
+   *
+   * @phpstan-param array<string, array<string, mixed>> $links
+   */
+  private function markUntranslatedLinks(array &$links, ContentEntityInterface $entity): void {
+    foreach ($links as $langcode => &$link) {
+      if (!$entity->hasTranslation($langcode)) {
+        // Keep the URL, other modules may use it.
+        $link['#untranslated'] = TRUE;
+        continue;
+      }
+
+      $translation = $entity->getTranslation($langcode);
+      if ($translation instanceof EntityPublishedInterface && !$translation->isPublished()) {
+        $this->disableLink($link);
+      }
+    }
+  }
+
+  /**
+   * Gets the content entity of the current page.
+   */
+  private function getPageEntity(): ?ContentEntityInterface {
+    $parameters = $this->routeMatch->getRouteObject()?->getOption('parameters') ?? [];
+
+    foreach (array_keys($parameters) as $name) {
+      $entity = $this->routeMatch->getParameter((string) $name);
+
+      if ($entity instanceof ContentEntityInterface && $entity->hasLinkTemplate('canonical')) {
+        return $entity;
+      }
+    }
+
+    return NULL;
+  }
+
+  /**
+   * Disables a link.
+   *
+   * Core removes links the user has no access to. Replacing the URL keeps the
+   * language visible in the switcher.
    *
    * @phpstan-param array<string, mixed> $link
    */
   private function disableLink(array &$link): void {
-    // Unpublished link won't pass url access check
-    // Replace unpublished translation with another one and set it disabled.
-    unset($link['url']);
     $link['#untranslated'] = TRUE;
     $link['url'] = new Url('<nolink>');
-    $link['attributes']['class'][] = 'language-link--untranslated';
   }
 
 }

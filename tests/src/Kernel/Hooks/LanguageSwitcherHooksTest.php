@@ -103,6 +103,19 @@ final class LanguageSwitcherHooksTest extends KernelTestBase {
   }
 
   /**
+   * Tests missing translations on a preview page.
+   */
+  public function testPreview(): void {
+    $links = $this->getLinks(
+      'entity.node.preview',
+      new Route('/test/{node_preview}', options: ['parameters' => ['node_preview' => ['type' => 'node_preview']]]),
+      ['node_preview' => $this->createNode('page')],
+    );
+
+    $this->assertUntranslated(['en', 'sv', 'uk'], $links);
+  }
+
+  /**
    * Tests that all links are disabled on error pages.
    */
   public function testErrorPages(): void {
