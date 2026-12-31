@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace Drupal\Tests\helfi_paragraphs_curated_event_list\Kernel;
 
 use Drupal\Core\Messenger\MessengerInterface;
-use Drupal\KernelTests\KernelTestBase;
 use Drupal\paragraphs\Entity\Paragraph;
 use Drupal\paragraphs\Entity\ParagraphsType;
 use Drupal\Tests\helfi_api_base\Traits\ApiTestTrait;
+use Drupal\Tests\helfi_platform_config\Kernel\KernelTestBase;
 use GuzzleHttp\Psr7\Response;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -28,12 +28,8 @@ class ParagraphHooksTest extends KernelTestBase {
    */
   protected static $modules = [
     'system',
-    'diff',
-    'helfi_api_base',
-    'config_rewrite',
     'language',
     'content_translation',
-    'helfi_platform_config',
     'entity_reference_revisions',
     'field',
     'file',

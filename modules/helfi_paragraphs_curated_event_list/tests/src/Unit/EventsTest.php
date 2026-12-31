@@ -155,8 +155,8 @@ class EventsTest extends UnitTestCase {
       'entity_type.manager' => $this->createMock(EntityTypeManagerInterface::class),
       'entity_field.manager' => $this->createMock(EntityFieldManagerInterface::class),
       'token' => $this->createTokenMock(),
-      'language_manager' => $languageManager,
-      'http_client' => $httpClient,
+      LanguageManagerInterface::class => $languageManager,
+      ClientInterface::class => $httpClient,
       'event_dispatcher' => $this->createMock(EventDispatcherInterface::class),
     ];
 
@@ -222,7 +222,7 @@ class EventsTest extends UnitTestCase {
     $storage->loadMultiple(['helsinki:abc,fi', 'helsinki:def,fi']);
 
     $this->assertIsString($capture->uri);
-    $this->assertStringContainsString('/event?', $capture->uri);
+    $this->assertStringContainsString('/event/?', $capture->uri);
     $this->assertStringContainsString(
       'ids=helsinki%3Aabc%2Chelsinki%3Adef',
       $capture->uri,
@@ -283,7 +283,7 @@ class EventsTest extends UnitTestCase {
       'sv',
       [['value' => 'jazz evening']],
       [
-        '/event?',
+        '/event/?',
         'full_text=jazz+evening',
         'full_text_language=sv',
         'language=sv',
@@ -298,13 +298,13 @@ class EventsTest extends UnitTestCase {
           'value' => ['helsinki:one', 'helsinki:two'],
         ],
       ],
-      ['/event?', 'ids=helsinki%3Aone%2Chelsinki%3Atwo'],
+      ['/event/?', 'ids=helsinki%3Aone%2Chelsinki%3Atwo'],
     ];
 
     yield 'colon-shaped id value' => [
       'en',
       [['value' => 'helsinki:agnjd4b73u']],
-      ['/event?', 'ids=helsinki%3Aagnjd4b73u'],
+      ['/event/?', 'ids=helsinki%3Aagnjd4b73u'],
     ];
   }
 

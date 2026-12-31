@@ -7,6 +7,8 @@ namespace Drupal\helfi_paragraphs_curated_event_list\Plugin\ExternalEntities\Sto
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Language\LanguageInterface;
 use Drupal\Core\Language\LanguageManagerInterface;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\external_entities\Attribute\StorageClient;
 use Drupal\external_entities\Entity\ExternalEntityInterface;
 use Drupal\external_entities\StorageClient\StorageClientBase;
 use GuzzleHttp\ClientInterface;
@@ -14,13 +16,12 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
  * External entity storage client for LinkedEvents events.
- *
- * @StorageClient(
- *   id = "linkedevents_events",
- *   label = @Translation("LinkedEvents: Events"),
- *   description = @Translation("Retrieves 'events' content from LinkedEvents")
- * )
  */
+#[StorageClient(
+  id: 'linkedevents_events',
+  label: new TranslatableMarkup('LinkedEvents: Events'),
+  description: new TranslatableMarkup("Retrieves 'events' content from LinkedEvents"),
+)]
 class Events extends StorageClientBase {
   protected const string API_URL = 'https://api.hel.fi/linkedevents/v1';
   protected const string EVENTS_BASE_URL = 'https://tapahtumat.hel.fi';
@@ -28,15 +29,11 @@ class Events extends StorageClientBase {
 
   /**
    * The current language service.
-   *
-   * @var \Drupal\Core\Language\LanguageManagerInterface
    */
   private LanguageManagerInterface $languageManager;
 
   /**
    * The HTTP client service.
-   *
-   * @var \GuzzleHttp\ClientInterface
    */
   protected ClientInterface $client;
 
@@ -50,8 +47,8 @@ class Events extends StorageClientBase {
     $plugin_definition,
   ) : static {
     $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
-    $instance->languageManager = $container->get('language_manager');
-    $instance->client = $container->get('http_client');
+    $instance->languageManager = $container->get(LanguageManagerInterface::class);
+    $instance->client = $container->get(ClientInterface::class);
 
     return $instance;
   }
@@ -88,7 +85,7 @@ class Events extends StorageClientBase {
    *   The URI.
    */
   private function getUri(array $parameters, string $langcode): string {
-    $uri = fn (string $endpoint, array $query) => sprintf('%s/%s?%s', self::API_URL, $endpoint, http_build_query($query));
+    $uri = fn (string $endpoint, array $query) => sprintf('%s/%s/?%s', self::API_URL, $endpoint, http_build_query($query));
 
     // Run when loading a list of entities
     // eg. when creating autocomplete optionlist.

@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Drupal\Tests\helfi_paragraphs_curated_event_list\Kernel;
 
 use Drupal\helfi_paragraphs_curated_event_list\Entity\LinkedEventsEvent;
-use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\helfi_api_base\Traits\ApiTestTrait;
+use Drupal\Tests\helfi_platform_config\Kernel\KernelTestBase;
 use GuzzleHttp\Psr7\Response;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -27,12 +27,8 @@ class EventEntityTest extends KernelTestBase {
    */
   protected static $modules = [
     'system',
-    'diff',
-    'helfi_api_base',
-    'config_rewrite',
     'language',
     'content_translation',
-    'helfi_platform_config',
     'entity_reference_revisions',
     'field',
     'file',
