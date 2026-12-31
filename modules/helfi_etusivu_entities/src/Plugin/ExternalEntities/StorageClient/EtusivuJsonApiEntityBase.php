@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\helfi_etusivu_entities\Plugin\ExternalEntities\StorageClient;
 
+use Drupal\Component\Datetime\TimeInterface;
 use Drupal\Core\Cache\CacheBackendInterface;
 use Drupal\Core\Entity\EntityStorageException;
 use Drupal\Core\Language\LanguageInterface;
@@ -12,6 +13,7 @@ use Drupal\Core\Utility\Error;
 use Drupal\external_entities\Entity\ExternalEntityInterface;
 use Drupal\external_entities\Plugin\ExternalEntities\StorageClient\JsonApi;
 use Drupal\helfi_api_base\Environment\Environment;
+use Drupal\helfi_api_base\Environment\EnvironmentResolverInterface;
 use Drupal\helfi_api_base\Environment\Project;
 use Drupal\helfi_api_base\Features\FeatureManagerInterface;
 use Drupal\helfi_api_base\Language\DefaultLanguageResolver;
@@ -31,6 +33,11 @@ abstract class EtusivuJsonApiEntityBase extends JsonApi {
    * The request timeout in seconds.
    */
   public const int TIMEOUT = 5;
+
+  /**
+   * How long failed requests are cached, in seconds.
+   */
+  public const int FAILURE_CACHE_TTL = 60;
 
   /**
    * Custom cache tag.
@@ -66,6 +73,11 @@ abstract class EtusivuJsonApiEntityBase extends JsonApi {
   protected CacheBackendInterface $cache;
 
   /**
+   * The time service.
+   */
+  protected TimeInterface $time;
+
+  /**
    * Default language resolver.
    */
   protected DefaultLanguageResolver $defaultLanguageResolver;
@@ -85,14 +97,14 @@ abstract class EtusivuJsonApiEntityBase extends JsonApi {
     $plugin_definition,
   ) : static {
     $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
-    $instance->client = $container->get('http_client');
-    $instance->languageManager = $container->get('language_manager');
+    $instance->client = $container->get(ClientInterface::class);
+    $instance->languageManager = $container->get(LanguageManagerInterface::class);
     $instance->cache = $container->get('cache.default');
+    $instance->time = $container->get(TimeInterface::class);
     $instance->defaultLanguageResolver = $container->get(DefaultLanguageResolver::class);
     $instance->featureManager = $container->get(FeatureManagerInterface::class);
 
-    /** @var \Drupal\helfi_api_base\Environment\EnvironmentResolver $environmentResolver */
-    $environmentResolver = $container->get('helfi_api_base.environment_resolver');
+    $environmentResolver = $container->get(EnvironmentResolverInterface::class);
 
     try {
       $instance->environment = $environmentResolver
@@ -253,6 +265,10 @@ abstract class EtusivuJsonApiEntityBase extends JsonApi {
     }
     catch (RequestException | GuzzleException | \JsonException $e) {
       Error::logException($this->logger, $e);
+      // Failed requests are cached as an empty result for a short time,
+      // so an unavailable etusivu instance doesn't slow down every page
+      // render.
+      $this->cache->set($uri, [], $this->time->getRequestTime() + self::FAILURE_CACHE_TTL, [static::$customCacheTag]);
     }
 
     return [];
