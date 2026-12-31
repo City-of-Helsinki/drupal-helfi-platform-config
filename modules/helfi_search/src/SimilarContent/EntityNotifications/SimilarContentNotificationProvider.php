@@ -45,11 +45,9 @@ final class SimilarContentNotificationProvider implements EntityNotificationProv
    * {@inheritdoc}
    */
   public function getNotifications(ContentEntityInterface $entity, RefinableCacheableDependencyInterface $cacheability): array {
-    // @todo UHF-13990 Remove the permission check once the feature is released.
-    // https://helsinkisolutionoffice.atlassian.net/browse/UHF-13990.
     $cacheability->addCacheContexts(['user.permissions']);
 
-    if (!$this->currentUser->hasPermission('administer users')) {
+    if (!$this->currentUser->hasPermission('view helfi_search similar content')) {
       return [];
     }
 

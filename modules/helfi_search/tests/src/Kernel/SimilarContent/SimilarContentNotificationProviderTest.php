@@ -163,7 +163,7 @@ class SimilarContentNotificationProviderTest extends KernelTestBase {
    */
   private function createProvider(array $responses, array &$history = [], bool $hasPermission = TRUE): SimilarContentNotificationProvider {
     $account = $this->createMock(AccountInterface::class);
-    $account->method('hasPermission')->with('administer users')->willReturn($hasPermission);
+    $account->method('hasPermission')->with('view helfi_search similar content')->willReturn($hasPermission);
 
     return new SimilarContentNotificationProvider(
       new SimilarContentFinder(
