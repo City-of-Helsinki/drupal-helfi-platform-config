@@ -7,10 +7,10 @@ namespace Drupal\Tests\helfi_paragraphs_hearings\Kernel;
 use Drupal\Core\Entity\Display\EntityViewDisplayInterface;
 use Drupal\external_entities\Entity\ExternalEntityType;
 use Drupal\helfi_paragraphs_hearings\Hook\HearingsParagraphHooks;
-use Drupal\KernelTests\KernelTestBase;
 use Drupal\paragraphs\Entity\Paragraph;
 use Drupal\Tests\helfi_api_base\Traits\ApiTestTrait;
 use Drupal\Tests\helfi_api_base\Traits\LanguageManagerTrait;
+use Drupal\Tests\helfi_platform_config\Kernel\KernelTestBase;
 use GuzzleHttp\Exception\ClientException;
 use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Response;
@@ -31,10 +31,6 @@ class HooksTest extends KernelTestBase {
     'paragraphs',
     'external_entities',
     'entity_reference_revisions',
-    'helfi_platform_config',
-    'config_rewrite',
-    'diff',
-    'helfi_api_base',
     'field',
     'file',
     'imagecache_external',
@@ -46,7 +42,6 @@ class HooksTest extends KernelTestBase {
     'link',
     'user',
     'language',
-    'helfi_api_base',
     'helfi_language_negotiator_test',
   ];
 
