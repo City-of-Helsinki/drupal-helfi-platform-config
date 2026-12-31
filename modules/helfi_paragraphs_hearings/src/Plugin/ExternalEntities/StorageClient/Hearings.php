@@ -7,7 +7,9 @@ namespace Drupal\helfi_paragraphs_hearings\Plugin\ExternalEntities\StorageClient
 use Drupal\Core\Entity\EntityStorageException;
 use Drupal\Core\Language\LanguageInterface;
 use Drupal\Core\Language\LanguageManagerInterface;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\Url;
+use Drupal\external_entities\Attribute\StorageClient;
 use Drupal\external_entities\Entity\ExternalEntityInterface;
 use Drupal\external_entities\Plugin\ExternalEntities\StorageClient\RestClient;
 use GuzzleHttp\ClientInterface;
@@ -18,16 +20,15 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
  * External entity storage client for hearings.
- *
- * @StorageClient(
- *   id = "helfi_hearings",
- *   label = @Translation("Helfi: Hearings"),
- *   description = @Translation("Retrieves hearings from hearing api")
- * )
  */
+#[StorageClient(
+  id: 'helfi_hearings',
+  label: new TranslatableMarkup('Helfi: Hearings'),
+  description: new TranslatableMarkup('Retrieves hearings from hearing api'),
+)]
 final class Hearings extends RestClient {
 
-  public const string API_URL = 'https://kerrokantasi.api.hel.fi/v1/hearing?';
+  public const string API_URL = 'https://kerrokantasi.api.hel.fi/v1/hearing/?';
 
   public const string HEARING_URL = 'https://kerrokantasi.hel.fi/';
 
@@ -37,15 +38,11 @@ final class Hearings extends RestClient {
 
   /**
    * The current language service.
-   *
-   * @var \Drupal\Core\Language\LanguageManagerInterface
    */
   private LanguageManagerInterface $languageManager;
 
   /**
    * The HTTP client service.
-   *
-   * @var \GuzzleHttp\ClientInterface
    */
   private ClientInterface $client;
 
@@ -59,8 +56,8 @@ final class Hearings extends RestClient {
     $plugin_definition,
   ) : static {
     $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
-    $instance->languageManager = $container->get('language_manager');
-    $instance->client = $container->get('http_client');
+    $instance->languageManager = $container->get(LanguageManagerInterface::class);
+    $instance->client = $container->get(ClientInterface::class);
     $instance->logger = $container->get('logger.channel.helfi_platform_config');
     return $instance;
   }

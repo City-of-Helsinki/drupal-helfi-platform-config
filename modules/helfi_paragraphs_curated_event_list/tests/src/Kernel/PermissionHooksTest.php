@@ -6,7 +6,7 @@ namespace Drupal\Tests\helfi_paragraphs_curated_event_list\Kernel;
 
 use Drupal\helfi_paragraphs_curated_event_list\Hook\PermissionHooks;
 use Drupal\helfi_platform_config\ConfigUpdate\ConfigUpdaterInterface;
-use Drupal\KernelTests\KernelTestBase;
+use Drupal\Tests\helfi_platform_config\Kernel\KernelTestBase;
 use Drupal\user\Entity\Role;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
@@ -24,12 +24,8 @@ class PermissionHooksTest extends KernelTestBase {
     'system',
     'user',
     'helfi_user_roles',
-    'diff',
-    'helfi_api_base',
-    'config_rewrite',
     'language',
     'content_translation',
-    'helfi_platform_config',
     'entity_reference_revisions',
     'field',
     'file',

@@ -8,12 +8,12 @@ use Drupal\Component\Datetime\TimeInterface;
 use Drupal\Core\Render\HtmlResponse;
 use Drupal\Core\Url;
 use Drupal\helfi_paragraphs_curated_event_list\Controller\HtmxController;
-use Drupal\KernelTests\KernelTestBase;
 use Drupal\node\Entity\Node;
 use Drupal\paragraphs\Entity\Paragraph;
 use Drupal\paragraphs\ParagraphInterface;
 use Drupal\Tests\helfi_api_base\Traits\ApiTestTrait;
 use Drupal\Tests\helfi_api_base\Traits\LanguageManagerTrait;
+use Drupal\Tests\helfi_platform_config\Kernel\KernelTestBase;
 use Drupal\Tests\paragraphs\FunctionalJavascript\ParagraphsTestBaseTrait;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\user\Entity\Role;
@@ -40,13 +40,9 @@ class HtmxControllerTest extends KernelTestBase {
    */
   protected static $modules = [
     'system',
-    'diff',
-    'helfi_api_base',
-    'config_rewrite',
     'language',
     'helfi_language_negotiator_test',
     'content_translation',
-    'helfi_platform_config',
     'entity_reference_revisions',
     'field',
     'file',
