@@ -36,6 +36,11 @@ class TextNormalizerTest extends UnitTestCase {
     yield 'tabs to space' => ["hello\t\tworld", 'hello world'];
     yield 'mixed horizontal whitespace' => ["a \t  b\t c", 'a b c'];
 
+    // Non-breaking spaces.
+    yield 'non-breaking space to space' => ["a\u{00A0}b \u{00A0} c", 'a b c'];
+    yield 'paragraph with only non-breaking space removed' => ["a\n\n\u{00A0}\n\nb", "a\n\nb"];
+    yield 'only non-breaking spaces' => ["\u{00A0}\n\u{00A0}", ''];
+
     // Newline handling.
     yield 'single newline preserved' => ["line one\nline two", "line one\nline two"];
     yield 'double newline preserved' => ["paragraph one\n\nparagraph two", "paragraph one\n\nparagraph two"];

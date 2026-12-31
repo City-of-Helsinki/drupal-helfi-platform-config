@@ -24,7 +24,7 @@ final class TextNormalizer {
     }
 
     // Collapse multiple horizontal whitespace chars (non-newline) to one space.
-    $text = preg_replace('/[^\S\n]+/', ' ', $text) ?? $text;
+    $text = preg_replace('/[^\S\n]+/u', ' ', $text) ?? $text;
 
     // Remove spaces immediately before or after newlines.
     $text = preg_replace('/ *\n */', "\n", $text) ?? $text;
